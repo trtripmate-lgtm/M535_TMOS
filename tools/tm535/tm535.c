@@ -13,6 +13,7 @@
  */
 #define _GNU_SOURCE
 #include <arpa/inet.h>
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/fb.h>
@@ -841,6 +842,78 @@ static int wait_engine(int max_ms) {
   return 0;
 }
 
+static void fix_carplay_ini(void) {
+  FILE *f = fopen("/mnt/UDISK/carplay.ini", "re");
+  char *buf, *out;
+  size_t n, pos = 0, opos = 0;
+  int changed = 0;
+  if (!f)
+    return;
+  buf = (char *)malloc(8192);
+  out = (char *)malloc(8192);
+  if (!buf || !out) {
+    free(buf);
+    free(out);
+    fclose(f);
+    return;
+  }
+  n = fread(buf, 1, 8191, f);
+  fclose(f);
+  buf[n] = 0;
+  while (pos < n) {
+    size_t eol = pos;
+    while (eol < n && buf[eol] != '\n')
+      eol++;
+    size_t len = eol - pos;
+    if (len >= 11 && strncmp(buf + pos, "oemIconPath", 11) == 0) {
+      if (!strstr(buf + pos, "/usr/bin/cp_home.png") ||
+          (size_t)(strstr(buf + pos, "/usr/bin/cp_home.png") - (buf + pos)) > len) {
+        const char *rep = "oemIconPath = /usr/bin/cp_home.png\n";
+        size_t rl = strlen(rep);
+        if (opos + rl < 8190) {
+          memcpy(out + opos, rep, rl);
+          opos += rl;
+        }
+        changed = 1;
+        pos = (eol < n) ? eol + 1 : n;
+        continue;
+      }
+    } else if (len >= 12 && strncmp(buf + pos, "oemIconLabel", 12) == 0) {
+      if (!strstr(buf + pos, "TripMate") ||
+          (size_t)(strstr(buf + pos, "TripMate") - (buf + pos)) > len) {
+        const char *rep = "oemIconLabel = TripMate\n";
+        size_t rl = strlen(rep);
+        if (opos + rl < 8190) {
+          memcpy(out + opos, rep, rl);
+          opos += rl;
+        }
+        changed = 1;
+        pos = (eol < n) ? eol + 1 : n;
+        continue;
+      }
+    }
+    if (opos + len + 1 < 8190) {
+      memcpy(out + opos, buf + pos, len);
+      opos += len;
+      if (eol < n)
+        out[opos++] = '\n';
+    }
+    pos = (eol < n) ? eol + 1 : n;
+  }
+  if (changed) {
+    f = fopen("/mnt/UDISK/carplay.ini", "we");
+    if (f) {
+      fwrite(out, 1, opos, f);
+      fflush(f);
+      fsync(fileno(f));
+      fclose(f);
+      L("carplay.ini oemIconPath -> /usr/bin/cp_home.png guncellendi");
+    }
+  }
+  free(buf);
+  free(out);
+}
+
 int main(void) {
   struct pollfd pf[16];
   int i, pidx = 0;
@@ -862,6 +935,7 @@ int main(void) {
   ts_flipy = flag("TS_FLIPY");
   L("bayraklar ROT_CCW=%d TS_SWAP=%d TS_FLIPX=%d TS_FLIPY=%d", rot_ccw, ts_swap,
     ts_flipx, ts_flipy);
+  fix_carplay_ini();
 
   cfg_load();
   apply_theme(0);
@@ -982,6 +1056,15 @@ int main(void) {
             for (j = 0; j < m && j < 40; j++)
               sprintf(hx + strlen(hx), "%02x", b[j]);
             L("TUI event %zd bayt: %s", m, hx);
+            for (j = 0; j + 4 <= (int)m; j += 12) {
+              uint32_t tcmd = 0;
+              memcpy(&tcmd, b + j, 4);
+              if ((tcmd == 0x2095u || tcmd == 0x200au || tcmd == 0x200bu) &&
+                  mode == M_CARPLAY) {
+                L("TUI CARPLAY HOME (0x%x) -> ana menuye donuluyor", tcmd);
+                stop_carplay();
+              }
+            }
           }
         } else {
           int idx;

@@ -1990,28 +1990,49 @@ static void handle_touch(int st, int rx, int ry)
                     if (!dev) {
                         show_toast("SD kart tak\xC4\xB1l\xC4\xB1 de\xC4\x9Fil!");
                     } else {
-                        char cmd[256];
-                        int rc, bfd, ok = 0;
+                        char cmd[320];
+                        int rc, bfd, ok = 0, leftover = 0;
                         FILE *tf;
+                        DIR *dd;
+                        struct dirent *de;
                         show_toast("SD kart bi\xC3\xA7imlendiriliyor...");
                         redraw();
                         sync();
-                        system("umount -f /mnt/extsd >/dev/null 2>&1; umount -f /dev/mmcblk0p1 >/dev/null 2>&1; umount -f /dev/mmcblk0 >/dev/null 2>&1");
-                        /* Ilk 4 MB sifirla (eski FAT/exFAT tablosunu kesin siler) */
-                        snprintf(cmd, sizeof cmd, "dd if=/dev/zero of=%s bs=65536 count=64 conv=fsync >/dev/null 2>&1", dev);
+                        system("umount /mnt/extsd >/dev/null 2>&1; umount -f /mnt/extsd >/dev/null 2>&1; umount -l /mnt/extsd >/dev/null 2>&1; umount -f /dev/mmcblk0p1 >/dev/null 2>&1; umount -f /dev/mmcblk0 >/dev/null 2>&1");
+                        usleep(300000);
+                        /* Ilk 4 MB sifirla (eski FAT/exFAT/NTFS tablosunu kesin siler) */
+                        snprintf(cmd, sizeof cmd, "dd if=/dev/zero of=%s bs=65536 count=64 conv=fsync >/tmp/sdfmt.log 2>&1", dev);
                         system(cmd);
-                        snprintf(cmd, sizeof cmd, "/sbin/mkfs.vfat -n TRIPMATE %s >/tmp/sdfmt.log 2>&1", dev);
+                        /* Stok Allwinner FAT32 araci: /usr/sbin/newfs_msdos */
+                        if (access("/usr/sbin/newfs_msdos", X_OK) == 0) {
+                            snprintf(cmd, sizeof cmd, "/usr/sbin/newfs_msdos -F 32 -n 2 -O allwinner -L TRIPMATE %s >>/tmp/sdfmt.log 2>&1", dev);
+                        } else {
+                            snprintf(cmd, sizeof cmd, "/sbin/mkfs.vfat -n TRIPMATE %s >>/tmp/sdfmt.log 2>&1", dev);
+                        }
                         rc = system(cmd);
                         sync();
                         bfd = open(dev, O_RDONLY);
                         if (bfd >= 0) { ioctl(bfd, 0x1261u /* BLKFLSBUF */, 0); close(bfd); }
                         mkdir("/mnt/extsd", 0755);
-                        snprintf(cmd, sizeof cmd, "mount -t vfat %s /mnt/extsd >/dev/null 2>&1", dev);
+                        snprintf(cmd, sizeof cmd, "mount -t vfat %s /mnt/extsd >>/tmp/sdfmt.log 2>&1", dev);
                         if (rc == 0 && system(cmd) == 0) {
-                            tf = fopen("/mnt/extsd/.tm_fmt_ok", "we");
-                            if (tf) { fputs("OK\n", tf); fflush(tf); fsync(fileno(tf)); fclose(tf); unlink("/mnt/extsd/.tm_fmt_ok"); ok = 1; }
-                            sync();
+                            /* Gercekten bos mu ve yazilabiliyor mu dogrula */
+                            dd = opendir("/mnt/extsd");
+                            if (dd) {
+                                while ((de = readdir(dd)) != NULL) {
+                                    if (strcmp(de->d_name, ".") != 0 && strcmp(de->d_name, "..") != 0 &&
+                                        strcmp(de->d_name, "System Volume Information") != 0)
+                                        leftover++;
+                                }
+                                closedir(dd);
+                            }
+                            if (leftover == 0) {
+                                tf = fopen("/mnt/extsd/.tm_fmt_ok", "we");
+                                if (tf) { fputs("OK\n", tf); fflush(tf); fsync(fileno(tf)); fclose(tf); unlink("/mnt/extsd/.tm_fmt_ok"); ok = 1; }
+                                sync();
+                            }
                         }
+                        L("SDFMT dev=%s rc=%d leftover=%d ok=%d", dev, rc, leftover, ok);
                         show_toast(ok ? "SD kart FAT32 bi\xC3\xA7imlendirildi" : "SD bi\xC3\xA7imlendirme hatas\xC4\xB1");
                     }
                     dirty = 1;
