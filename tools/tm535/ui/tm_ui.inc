@@ -120,6 +120,7 @@ static int  g_break_due       = 0;
 static int  g_break_rem_min   = 60;
 static char g_toast[64];
 static long g_toast_until = 0;
+static int  g_toast_bri = -1; /* >=0: M669 10-parcali parlaklik banneri */
 
 /* 1 Hz Canli Sistem Izleme (CPU / RAM / Sicaklik / Uptime) */
 static int g_sm_on = 0;
@@ -212,7 +213,16 @@ static void show_toast(const char *fmt, ...)
     va_start(ap, fmt);
     vsnprintf(g_toast, sizeof g_toast, fmt, ap);
     va_end(ap);
-    g_toast_until = now_ms() + 2000;
+    g_toast_bri = -1;
+    g_toast_until = now_ms() + 2200;
+    dirty = 1;
+}
+
+static void show_bri_banner(int pct)
+{
+    snprintf(g_toast, sizeof g_toast, "Parlakl\xC4\xB1k %%%d", pct);
+    g_toast_bri = pct;
+    g_toast_until = now_ms() + 2200;
     dirty = 1;
 }
 
@@ -682,14 +692,47 @@ static void draw_topbar(const char *title, int back_btn)
     logo(CW - 24 - lw - 8 - UI_LOGO_W, 12);
 }
 
+static uint32_t tm_mix(uint32_t a, uint32_t b, int pct)
+{
+    int ra = (a >> 16) & 255, ga = (a >> 8) & 255, ba = a & 255;
+    int rb = (b >> 16) & 255, gb = (b >> 8) & 255, bb = b & 255;
+    int r = rb + ((ra - rb) * pct) / 100;
+    int g = gb + ((ga - gb) * pct) / 100;
+    int bl = bb + ((ba - bb) * pct) / 100;
+    return 0xFF000000u | ((uint32_t)r << 16) | ((uint32_t)g << 8) | (uint32_t)bl;
+}
+
 static void draw_toast(void)
 {
-    if (!g_toast[0] || now_ms() > g_toast_until) return;
-    int w = ftext_w(&F_B24, g_toast) + 44;
-    if (w < 200) w = 200;
-    int x = (CW - w) / 2, y = 14;
-    tm_card(x, y, w, 46, 16, T.surface2, T.accent, 3);
-    ftext_c(&F_B24, CW / 2, y + 10, g_toast, T.accent_text);
+    if ((!g_toast[0] && g_toast_bri < 0) || now_ms() > g_toast_until) return;
+    int bw = 540, bh = 74;
+    int bx = (CW - bw) / 2, by = 10;
+    tm_card(bx, by, bw, bh, 20, T.surface, T.accent, 2);
+    if (g_toast_bri >= 0) {
+        int i, seg = g_toast_bri / 10;
+        char nb[12];
+        icon(&IC_gunduz_36, bx + 16, by + (bh - 36) / 2, T.accent);
+        rect(bx + 66, by + 16, 2, bh - 32, T.line);
+        ftext(&F_B14, bx + 80, by + 12, "PARLAKLIK", T.mute);
+        snprintf(nb, sizeof nb, "%%%d", g_toast_bri);
+        ftext(&F_B28, bx + 80, by + 32, nb, T.fg);
+        {
+            int sx0 = bx + 186, sx1 = bx + bw - 18, gap = 5;
+            int sw = (sx1 - sx0 - gap * 9) / 10;
+            for (i = 0; i < 10; i++) {
+                int x2 = sx0 + i * (sw + gap), y2 = by + 22;
+                if (i < seg) rrect(x2, y2, sw, 30, 6, T.accent, hz_shade(T.accent, -16), 0, 0);
+                else hz_well(x2, y2, sw, 30, 6, T.track);
+            }
+        }
+    } else {
+        const ui_font_t *f = (ftext_w(&F_B22, g_toast) <= bw - 96) ? &F_B22 : &F_B18;
+        hz_well(bx + 14, by + 17, 40, 40, 12, T.chip);
+        icon(&IC_check_24, bx + 22, by + 25, T.accent);
+        rect(bx + 66, by + 16, 2, bh - 32, T.line);
+        ftext(&F_B14, bx + 80, by + 12, "B\xC4\xB0LG\xC4\xB0", T.mute);
+        ftext(f, bx + 80, by + 34, g_toast, T.fg);
+    }
 }
 
 static const char *theme_mode_lbl(void)
@@ -1149,6 +1192,24 @@ static void draw_rideplay(void)
     draw_toast();
 }
 
+static void hy_settings_bubble(int sel)
+{
+    const int *r = ST_TAB_R[sel];
+    uint32_t bc = tm_mix(T.accent, T.bg, 62);
+    uint32_t fc = hz_shade(T.surface, T.night ? -5 : -6);
+    int ya = r[1] - 8, yh = r[3] + 16;
+    /* Dis cerceve (sag kutu + aktif sol sekme koprusu) */
+    rrect(192, 72, 648, 388, 22, bc, bc, 0, 0);
+    if (sel == 0) rect(192, 72, 26, 26, bc);
+    rrect(16, ya, 184, yh, 20, bc, bc, 0, 0);
+    rect(168, ya, 32, yh, bc);
+    /* Ic dolgu */
+    rrect(195, 75, 642, 382, 19, fc, fc, 0, 0);
+    if (sel == 0) rect(195, 75, 26, 26, fc);
+    rrect(19, ya + 3, 182, yh - 6, 17, fc, fc, 0, 0);
+    rect(168, ya + 3, 35, yh - 6, fc);
+}
+
 static void draw_settings(void)
 {
     static const char * const TABS[3] = { "EKRAN", "S\xC3\x9CR\xC3\x9C\xC5\x9E", "S\xC4\xB0STEM" };
@@ -1156,11 +1217,13 @@ static void draw_settings(void)
     int i;
     hz_bg();
     draw_topbar(TR("AYARLAR"), 1);
+    hy_settings_bubble(g_set_tab);
     for (i = 0; i < 3; i++) {
         const int *r = ST_TAB_R[i];
         int act = (g_set_tab == i);
         tm_card(r[0], r[1], r[2], r[3], 18, act ? T.accent : T.surface, act ? T.accent : T.line, 3);
-        ftext_c(&F_B24, r[0] + r[2] / 2, r[1] + r[3] / 2 - 12, TR(TABS[i]), act ? T.on_accent : T.fg);
+        if (act) rrect(r[0] + 10, r[1] + 24, 6, r[3] - 48, 3, T.on_accent, T.on_accent, 0, 0);
+        ftext_c(&F_B24, r[0] + r[2] / 2 + (act ? 4 : 0), r[1] + r[3] / 2 - 12, TR(TABS[i]), act ? T.on_accent : T.fg);
     }
     if (g_set_tab == 0) {
         stile(0, &IC_ekran_36, TR("Tema Se\xC3\xA7imi"), TR(DASH_NAMES[g_dash]), 1);
@@ -1352,21 +1415,50 @@ static void draw_sub(void)
     } else if (g_sub == SUB_COCKPIT) {
         int show_tpms_opt = g_tpms_enabled;
         int any_on = g_cockpit_mola || (show_tpms_opt && g_cockpit_tpms);
+        int py = show_tpms_opt ? 268 : 206;
+        int ph = 456 - py;
         draw_topbar(TR("TM KOKP\xC4\xB0T"), 1);
         draw_sub_left(&IC_mola_30, "TM Kokpit", "CarPlay \xC3\xBCst\xC3\xBCnde", show_tpms_opt ? "Mola ve TPMS \xC3\xA7" "enti\xC4\x9Fi" : "mola s\xC3\xBCresi \xC3\xA7" "enti\xC4\x9Fi", any_on ? TR("A\xC3\xA7\xC4\xB1k") : TR("Kapal\xC4\xB1"), 0);
+        /* Ust sira: Acik | Kapali | Ortala yan yana */
+        draw_opt_card(304, 82, 166, 108, TR("A\xC3\xA7\xC4\xB1k"), "\xC3\x87" "entik aktif", any_on);
+        draw_opt_card(484, 82, 166, 108, TR("Kapal\xC4\xB1"), "Gizle", !any_on);
+        tm_card(664, 82, 166, 108, 18, T.surface, (g_notch_cx == CW / 2) ? T.line : T.accent, 3);
+        ftext_c(&F_B24, 747, 114, "Ortala", (g_notch_cx == CW / 2) ? T.mute : T.accent_text);
+        ftext_c(&F_B14, 747, 150, (g_notch_cx == CW / 2) ? "ORTADA" : "MERKEZE AL", T.mute);
+        /* TPMS aciksa Mola / TPMS secim satiri */
         if (show_tpms_opt) {
-            draw_opt_card(304, 82, 254, 116, "Mola: A\xC3\xA7\xC4\xB1k", "Mola s\xC3\xBCresi g\xC3\xB6ster", g_cockpit_mola == 1);
-            draw_opt_card(576, 82, 254, 116, "Mola: Kapal\xC4\xB1", "Molay\xC4\xB1 gizle", g_cockpit_mola == 0);
-            draw_opt_card(304, 214, 254, 116, "TPMS: A\xC3\xA7\xC4\xB1k", "Bas\xC4\xB1nc\xC4\xB1 g\xC3\xB6ster", g_cockpit_tpms == 1);
-            draw_opt_card(576, 214, 254, 116, "TPMS: Kapal\xC4\xB1", "TPMS gizle", g_cockpit_tpms == 0);
-            rrect(304, 348, 526, 68, 16, T.surface, T.surface2, (g_notch_cx == CW / 2) ? T.line : T.accent, 3);
-            ftext_c(&F_B24, 567, 370, (g_notch_cx == CW / 2) ? "\xC3\x87" "entik Ortada" : "\xC3\x87" "ENT\xC4\xB0\xC4\x9E\xC4\xB0 ORTALA", (g_notch_cx == CW / 2) ? T.mute : T.accent_text);
-        } else {
-            draw_opt_card(304, 82, 254, 160, TR("A\xC3\xA7\xC4\xB1k"), "Mola s\xC3\xBCresini g\xC3\xB6ster", g_cockpit_mola == 1);
-            draw_opt_card(576, 82, 254, 160, TR("Kapal\xC4\xB1"), "\xC3\x87" "entik gizli", g_cockpit_mola == 0);
-            rrect(304, 266, 526, 72, 16, T.surface, T.surface2, (g_notch_cx == CW / 2) ? T.line : T.accent, 3);
-            ftext_c(&F_B24, 567, 290, (g_notch_cx == CW / 2) ? "\xC3\x87" "entik Ortada" : "\xC3\x87" "ENT\xC4\xB0\xC4\x9E\xC4\xB0 ORTALA", (g_notch_cx == CW / 2) ? T.mute : T.accent_text);
-            ftext_c(&F_B18, 567, 360, "TPMS se\xC3\xA7" "ene\xC4\x9Fi i\xC3\xA7in S\xC3\xBCr\xC3\xBC\xC5\x9F > Lastik Bas\xC4\xB1" "nc\xC4\xB1'n\xC4\xB1 a\xC3\xA7\xC4\xB1n", T.mute);
+            tm_card(304, 202, 256, 54, 14, g_cockpit_mola ? T.accent : T.surface, g_cockpit_mola ? T.accent : T.line, 2);
+            ftext_c(&F_B18, 432, 219, g_cockpit_mola ? "Mola: A\xC3\xA7\xC4\xB1k" : "Mola: Kapal\xC4\xB1", g_cockpit_mola ? T.on_accent : T.fg);
+            tm_card(574, 202, 256, 54, 14, g_cockpit_tpms ? T.accent : T.surface, g_cockpit_tpms ? T.accent : T.line, 2);
+            ftext_c(&F_B18, 702, 219, g_cockpit_tpms ? "TPMS: A\xC3\xA7\xC4\xB1k" : "TPMS: Kapal\xC4\xB1", g_cockpit_tpms ? T.on_accent : T.fg);
+        }
+        /* Alt bolum: Canli TM Kokpit onizlemesi */
+        tm_card(304, py, 526, ph, 18, T.surface, T.line, 3);
+        ftext(&F_B14, 324, py + 12, "TM KOKP\xC4\xB0T \xC3\x96N\xC4\xB0ZLEME (CARPLAY)", T.mute);
+        {
+            int sx = 324, sy = py + 34, sw = 486, sh = ph - 48;
+            hz_well(sx, sy, sw, sh, 14, 0xFF0D1420u);
+            /* Temsili CarPlay harita/sol bar */
+            rrect(sx + 8, sy + 8, 34, sh - 16, 8, 0xFF1A2232u, 0xFF1A2232u, 0, 0);
+            rrect(sx + 50, sy + 12, sw - 58, sh - 24, 10, 0xFF141D2Cu, 0xFF141D2Cu, 0, 0);
+            if (any_on) {
+                int pnw = (g_cockpit_mola && show_tpms_opt && g_cockpit_tpms) ? 164 : 104;
+                int pnx = sx + (g_notch_cx * sw) / CW - pnw / 2;
+                if (pnx < sx + 48) pnx = sx + 48;
+                if (pnx + pnw > sx + sw - 12) pnx = sx + sw - 12 - pnw;
+                rrect(pnx, sy, pnw, 30, 10, 0xFF07090Cu, 0xFF07090Cu, T.accent, 2);
+                if (g_cockpit_mola && show_tpms_opt && g_cockpit_tpms) {
+                    snprintf(b, sizeof b, "%d dk | -- bar", BREAK_MINS[g_break_idx] > 0 ? g_break_rem_min : 0);
+                } else if (g_cockpit_mola) {
+                    if (BREAK_MINS[g_break_idx] > 0) snprintf(b, sizeof b, "%d dk", g_break_rem_min);
+                    else snprintf(b, sizeof b, "-- dk");
+                } else {
+                    snprintf(b, sizeof b, "-- bar");
+                }
+                ftext_c(&F_B14, pnx + pnw / 2, sy + 8, b, 0xFFFFFFFFu);
+            } else {
+                ftext_c(&F_B18, sx + sw / 2 + 16, sy + sh / 2 - 9, "\xC3\x87" "entik Gizli (Tam Ekran)", T.mute);
+            }
         }
     } else if (g_sub == SUB_BREAK) {
         draw_topbar("MOLA HATIRLATICISI", 1);
@@ -1651,7 +1743,7 @@ static void handle_touch(int st, int rx, int ry)
                     apply_bri(nb);
                     apply_theme(1);
                     cfg_save();
-                    show_toast("Parlakl\xC4\xB1k %%%d", g_bri);
+                    show_bri_banner(g_bri);
                 }
                 else if (hit == H_MODE) {
                     g_theme_mode = (g_theme_mode + 1) % 3;
@@ -1789,17 +1881,11 @@ static void handle_touch(int st, int rx, int ry)
                 else if (inrect(x, y, 576, 82, 254, 160)) { g_focus_enabled = 0; cfg_save(); dirty = 1; }
                 else if (inrect(x, y, 304, 266, 526, 72)) { g_focus_wake = 0; focus_mode_set(1); }
             } else if (g_sub == SUB_COCKPIT) {
-                if (g_tpms_enabled) {
-                    if (inrect(x, y, 304, 82, 254, 116)) { g_cockpit_mola = 1; cfg_save(); dirty = 1; }
-                    else if (inrect(x, y, 576, 82, 254, 116)) { g_cockpit_mola = 0; cfg_save(); dirty = 1; }
-                    else if (inrect(x, y, 304, 214, 254, 116)) { g_cockpit_tpms = 1; cfg_save(); dirty = 1; }
-                    else if (inrect(x, y, 576, 214, 254, 116)) { g_cockpit_tpms = 0; cfg_save(); dirty = 1; }
-                    else if (inrect(x, y, 304, 348, 526, 68)) { g_notch_cx = CW / 2; cfg_save(); dirty = 1; }
-                } else {
-                    if (inrect(x, y, 304, 82, 254, 160)) { g_cockpit_mola = 1; cfg_save(); dirty = 1; }
-                    else if (inrect(x, y, 576, 82, 254, 160)) { g_cockpit_mola = 0; cfg_save(); dirty = 1; }
-                    else if (inrect(x, y, 304, 266, 526, 72)) { g_notch_cx = CW / 2; cfg_save(); dirty = 1; }
-                }
+                if (inrect(x, y, 304, 82, 166, 108)) { g_cockpit_mola = 1; cfg_save(); dirty = 1; }
+                else if (inrect(x, y, 484, 82, 166, 108)) { g_cockpit_mola = 0; g_cockpit_tpms = 0; cfg_save(); dirty = 1; }
+                else if (inrect(x, y, 664, 82, 166, 108)) { g_notch_cx = CW / 2; cfg_save(); dirty = 1; }
+                else if (g_tpms_enabled && inrect(x, y, 304, 202, 256, 54)) { g_cockpit_mola = !g_cockpit_mola; cfg_save(); dirty = 1; }
+                else if (g_tpms_enabled && inrect(x, y, 574, 202, 256, 54)) { g_cockpit_tpms = !g_cockpit_tpms; cfg_save(); dirty = 1; }
             } else if (g_sub == SUB_TPMS) {
                 if (inrect(x, y, 304, 82, 254, 160)) { g_tpms_enabled = 1; cfg_save(); dirty = 1; }
                 else if (inrect(x, y, 576, 82, 254, 160)) { g_tpms_enabled = 0; cfg_save(); dirty = 1; }

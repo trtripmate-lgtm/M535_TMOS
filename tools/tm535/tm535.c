@@ -1061,8 +1061,9 @@ int main(void) {
                              : "Apple CarPlay modu aktif");
       dirty = 1;
     }
-    if (g_toast[0] && now_ms() > g_toast_until) {
+    if ((g_toast[0] || g_toast_bri >= 0) && now_ms() > g_toast_until) {
       g_toast[0] = 0;
+      g_toast_bri = -1;
       dirty = 1;
     }
     if (dirty && !g_focus_mode && mode != M_CARPLAY &&
