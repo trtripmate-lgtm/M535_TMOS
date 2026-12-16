@@ -13,8 +13,8 @@
 #include <net/if.h>
 #include <arpa/inet.h>
 
-#define M535_VER_STR      "1.0.9"
-#define M535_VER_CODE     100009u
+#define M535_VER_STR      "1.0.11"
+#define M535_VER_CODE     100011u
 #define M535_OTA_JSON_URL "https://raw.githubusercontent.com/trtripmate-lgtm/OTA/main/m535/latest.json"
 #define M535_WIFI_CONF    "/mnt/UDISK/wifi_sta.conf"
 #define M535_OTA_TMP      "/tmp/ota_usr.upgrade"
@@ -721,7 +721,7 @@ static void draw_wota(void)
 {
     char b[96];
     int i;
-    draw_topbar("WI-FI OTA G\xC3\x9CNCELLEME", 1);
+    draw_topbar(TR("WI-FI OTA G\xC3\x9CNCELLEME"), 1);
 
     if (g_wota_st == WOTA_ST_KB) {
         int r, col;
