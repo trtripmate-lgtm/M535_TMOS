@@ -24,8 +24,12 @@ S00MPP_CLEAN = """#!/bin/sh
 MODULES_DIR="/lib/modules/`uname -r`"
 start() {
     insmod $MODULES_DIR/videobuf2-dma-contig.ko 2>/dev/null || true
+    insmod $MODULES_DIR/vin_io.ko 2>/dev/null || true
+    insmod $MODULES_DIR/vin_v4l2.ko 2>/dev/null || true
 }
 stop() {
+    rmmod $MODULES_DIR/vin_v4l2.ko 2>/dev/null || true
+    rmmod $MODULES_DIR/vin_io.ko 2>/dev/null || true
     rmmod $MODULES_DIR/videobuf2-dma-contig.ko 2>/dev/null || true
 }
 case "$1" in
