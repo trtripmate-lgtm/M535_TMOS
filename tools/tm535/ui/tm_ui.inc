@@ -668,7 +668,7 @@ static void draw_toast(void)
     int w = ftext_w(&F_B24, g_toast) + 44;
     if (w < 200) w = 200;
     int x = (CW - w) / 2, y = 14;
-    rrect(x, y, w, 46, 16, T.surface, T.surface2, T.accent, 3);
+    tm_card(x, y, w, 46, 16, T.surface2, T.accent, 3);
     ftext_c(&F_B24, CW / 2, y + 10, g_toast, T.accent_text);
 }
 
@@ -994,26 +994,26 @@ static void draw_sub(void)
         snprintf(b, sizeof b, "%02d:%02d - %02d:%02d", g_night_start / 60, g_night_start % 60, g_night_end / 60, g_night_end % 60);
         draw_sub_left(&IC_gece_36, "Gece Modu", "Otomatik saat", "aral\xC4\xB1\xC4\x9F\xC4\xB1 (10 dk ad\xC4\xB1m)", b, 0);
         /* Baslangic saati */
-        rrect(304, 82, 526, 112, 18, T.surface, T.surface2, T.line, 3);
+        tm_card(304, 82, 526, 112, 18, T.surface, T.line, 3);
         ftext(&F_B22, 326, 100, "Gece Ba\xC5\x9Flang\xC4\xB1\xC3\xA7", T.mute);
         snprintf(b, sizeof b, "%02d:%02d", g_night_start / 60, g_night_start % 60);
         ftext(&F_S40, 326, 134, b, T.accent_text);
-        rrect(614, 108, 88, 60, 14, T.surface2, T.surface2, T.line, 3); ftext_c(&F_B28, 658, 124, "<", T.fg);
-        rrect(720, 108, 88, 60, 14, T.surface2, T.surface2, T.line, 3); ftext_c(&F_B28, 764, 124, ">", T.fg);
+        tm_card(614, 108, 88, 60, 14, T.surface2, T.line, 3); ftext_c(&F_B28, 658, 124, "<", T.fg);
+        tm_card(720, 108, 88, 60, 14, T.surface2, T.line, 3); ftext_c(&F_B28, 764, 124, ">", T.fg);
         /* Bitis saati */
-        rrect(304, 214, 526, 112, 18, T.surface, T.surface2, T.line, 3);
+        tm_card(304, 214, 526, 112, 18, T.surface, T.line, 3);
         ftext(&F_B22, 326, 232, "Gece Biti\xC5\x9F", T.mute);
         snprintf(b, sizeof b, "%02d:%02d", g_night_end / 60, g_night_end % 60);
         ftext(&F_S40, 326, 266, b, T.accent_text);
-        rrect(614, 240, 88, 60, 14, T.surface2, T.surface2, T.line, 3); ftext_c(&F_B28, 658, 256, "<", T.fg);
-        rrect(720, 240, 88, 60, 14, T.surface2, T.surface2, T.line, 3); ftext_c(&F_B28, 764, 256, ">", T.fg);
+        tm_card(614, 240, 88, 60, 14, T.surface2, T.line, 3); ftext_c(&F_B28, 658, 256, "<", T.fg);
+        tm_card(720, 240, 88, 60, 14, T.surface2, T.line, 3); ftext_c(&F_B28, 764, 256, ">", T.fg);
         /* Gece parlakligi */
-        rrect(304, 346, 526, 112, 18, T.surface, T.surface2, T.line, 3);
+        tm_card(304, 346, 526, 112, 18, T.surface, T.line, 3);
         ftext(&F_B22, 326, 364, "Gece Parlakl\xC4\xB1\xC4\x9F\xC4\xB1", T.mute);
         snprintf(b, sizeof b, "%%%d", g_night_bri);
         ftext(&F_S40, 326, 398, b, T.accent_text);
-        rrect(614, 372, 88, 60, 14, T.surface2, T.surface2, T.line, 3); ftext_c(&F_B28, 658, 388, "-", T.fg);
-        rrect(720, 372, 88, 60, 14, T.surface2, T.surface2, T.line, 3); ftext_c(&F_B28, 764, 388, "+", T.fg);
+        tm_card(614, 372, 88, 60, 14, T.surface2, T.line, 3); ftext_c(&F_B28, 658, 388, "-", T.fg);
+        tm_card(720, 372, 88, 60, 14, T.surface2, T.line, 3); ftext_c(&F_B28, 764, 388, "+", T.fg);
     } else if (g_sub == SUB_SHORTCUT) {
         draw_topbar("KISAYOL TU\xC5\x9EU", 1);
         draw_sub_left(&IC_hedef_36, "K\xC4\xB1sayol Tu\xC5\x9Fu", "CarPlay \xC3\xBCst\xC3\xBCnde", "y\xC3\xBCzen geri/men\xC3\xBC tu\xC5\x9Fu", g_float_btn ? "A\xC3\xA7\xC4\xB1k" : "Kapal\xC4\xB1", 0);
@@ -1061,7 +1061,7 @@ static void draw_sub(void)
         draw_sub_left(&IC_lastik_36, "Lastik Bas\xC4\xB1nc\xC4\xB1", "BLE TPMS takibi", "S\xC3\xBCr\xC3\xBC\xC5\x9F ve TM Kokpit", g_tpms_enabled ? TR("A\xC3\xA7\xC4\xB1k") : TR("Kapal\xC4\xB1"), 0);
         draw_opt_card(304, 82, 254, 160, TR("A\xC3\xA7\xC4\xB1k"), "TPMS takibi aktif", g_tpms_enabled == 1);
         draw_opt_card(576, 82, 254, 160, TR("Kapal\xC4\xB1"), "TPMS gizli / kapal\xC4\xB1", g_tpms_enabled == 0);
-        rrect(304, 266, 526, 150, 18, T.surface, T.surface2, T.line, 3);
+        tm_card(304, 266, 526, 150, 18, T.surface, T.line, 3);
         ftext(&F_B24, 330, 292, g_tpms_enabled ? "Sens\xC3\xB6r Durumu: Bekleniyor" : "TPMS Takibi Kapal\xC4\xB1", g_tpms_enabled ? T.fg : T.mute);
         ftext(&F_B22, 330, 336, "\xC3\x96n: -- bar   |   Arka: -- bar", T.mute);
         ftext(&F_B18, 330, 374, g_tpms_enabled ? "TM Kokpit'te TPMS g\xC3\xB6r\xC3\xBCn\xC3\xBCm\xC3\xBC se\xC3\xA7ilebilir." : "A\xC3\xA7\xC4\xB1ld\xC4\xB1\xC4\x9F\xC4\xB1nda ana ekran ve kokpitte g\xC3\xB6r\xC3\xBCn\xC3\xBCr.", T.mute);
@@ -1128,18 +1128,22 @@ static void draw_sub(void)
         int sd_ok = (access("/dev/mmcblk0p1", F_OK) == 0 || access("/dev/mmcblk0", F_OK) == 0);
         draw_topbar(TR("SD B\xC4\xB0\xC3\x87\xC4\xB0MLEND\xC4\xB0R"), 1);
         draw_sub_left(&IC_sd_28, TR("SD Bi\xC3\xA7imlendir"), "Karttaki t\xC3\xBCm veriler", "silinecektir", sd_ok ? "FAT32" : "Kart Yok", 1);
-        rrect(304, 82, 526, 180, 18, T.night ? 0xFF2A0C0Au : 0xFFFBE0DEu, T.night ? 0xFF2A0C0Au : 0xFFFBE0DEu, T.red, 3);
-        ftext(&F_B24, 332, 112, sd_ok ? "D\xC4\xB0KKAT: SD kart silinir!" : "SD kart tak\xC4\xB1l\xC4\xB1 de\xC4\x9Fil", T.red);
-        ftext(&F_B22, 332, 156, sd_ok ? "FAT32 olarak bi\xC3\xA7imlendirilecek." : "Bi\xC3\xA7imlendirmek i\xC3\xA7in SD kart tak\xC4\xB1n.", T.fg);
-        tm_card(304, 286, 526, 72, 18, sd_ok ? T.red : T.surface2, sd_ok ? T.red : T.line, 2);
+        tm_card(304, 82, 526, 180, 18, T.night ? 0xFF2A0C0Au : 0xFFFBE0DEu, T.red, 3);
+        hz_well(330, 108, 56, 56, 14, T.chip);
+        icon(&IC_sd_28, 344, 122, T.red);
+        ftext(&F_B24, 404, 112, sd_ok ? "D\xC4\xB0KKAT: SD kart silinir!" : "SD kart tak\xC4\xB1l\xC4\xB1 de\xC4\x9Fil", T.red);
+        ftext(&F_B22, 404, 148, sd_ok ? "FAT32 olarak bi\xC3\xA7imlendirilecek." : "Bi\xC3\xA7imlendirmek i\xC3\xA7in SD kart tak\xC4\xB1n.", T.fg);
+        tm_card(304, 286, 526, 72, 18, sd_ok ? T.red : T.surface2, sd_ok ? T.red : T.line, 3);
         ftext_c(&F_B24, 567, 310, TR("SD KARTI B\xC4\xB0\xC3\x87\xC4\xB0MLEND\xC4\xB0R"), sd_ok ? 0xFFFFFFFFu : T.mute);
     } else if (g_sub == SUB_RESET) {
         draw_topbar(TR("FABR\xC4\xB0KA AYARLARI"), 1);
         draw_sub_left(&IC_sifirla_36, "Fabrika Ayarlar\xC4\xB1", "T\xC3\xBCm TMOS tercihleri", "varsay\xC4\xB1lana d\xC3\xB6ner", "S\xC4\xB1" "f\xC4\xB1rla", 1);
-        rrect(304, 82, 526, 180, 18, T.night ? 0xFF2A0C0Au : 0xFFFBE0DEu, T.night ? 0xFF2A0C0Au : 0xFFFBE0DEu, T.red, 3);
-        ftext(&F_B24, 332, 112, "Varsay\xC4\xB1lan ayarlara d\xC3\xB6n\xC3\xBCls\xC3\xBCn m\xC3\xBC?", T.fg);
-        ftext(&F_B22, 332, 156, "Tema, mola, parlakl\xC4\xB1k ve kokpit s\xC4\xB1" "f\xC4\xB1rlan\xC4\xB1r.", T.mute);
-        rrect(304, 286, 526, 72, 18, T.red, T.red, T.red, 2);
+        tm_card(304, 82, 526, 180, 18, T.night ? 0xFF2A0C0Au : 0xFFFBE0DEu, T.red, 3);
+        hz_well(330, 108, 56, 56, 14, T.chip);
+        icon(&IC_sifirla_36, 340, 118, T.red);
+        ftext(&F_B24, 404, 112, "Varsay\xC4\xB1lan ayarlara d\xC3\xB6n\xC3\xBCls\xC3\xBCn m\xC3\xBC?", T.fg);
+        ftext(&F_B22, 404, 148, "Tema, mola, parlakl\xC4\xB1k s\xC4\xB1" "f\xC4\xB1rlan\xC4\xB1r.", T.mute);
+        tm_card(304, 286, 526, 72, 18, T.red, T.red, 3);
         ftext_c(&F_B24, 567, 310, "FABR\xC4\xB0KA AYARLARINA D\xC3\x96N", 0xFFFFFFFFu);
     }
     draw_toast();
@@ -1156,15 +1160,16 @@ static void draw_bright(void)
     if (prev_mode == M_SETTINGS) draw_settings();
     else if (prev_mode == M_SUB) draw_sub();
     else draw_menu();
-    rrect(BRI_CARD[0], BRI_CARD[1], BRI_CARD[2], BRI_CARD[3], 22, T.surface, T.surface2, T.accent, 3);
+    tm_card(BRI_CARD[0], BRI_CARD[1], BRI_CARD[2], BRI_CARD[3], 22, T.surface, T.accent, 3);
     ftext(&F_B28, BRI_CARD[0] + 32, BRI_CARD[1] + 24, "EKRAN PARLAKLI\xC4\x9EI", T.fg);
     snprintf(b, sizeof b, "%%%d", g_bri);
     ftext(&F_S40, BRI_CARD[0] + BRI_CARD[2] - 32 - ftext_w(&F_S40, b), BRI_CARD[1] + 18, b, T.accent_text);
+    hz_well(bx - 10, by - 8, 10 * bw + 9 * gap + 20, 82, 14, T.track);
     for (i = 0; i < 10; i++) {
         int on = ((i + 1) * 10 <= g_bri);
-        rrect(bx + i * (bw + gap), by, bw, 66, 10, on ? T.accent : T.track, on ? T.accent : T.track, on ? T.accent : T.line, 2);
+        rrect(bx + i * (bw + gap), by, bw, 66, 10, on ? T.accent : T.surface2, on ? hz_shade(T.accent, -16) : T.surface2, on ? T.accent : T.line, 2);
     }
-    rrect(BRI_OK[0], BRI_OK[1], BRI_OK[2], BRI_OK[3], 14, T.accent, T.accent, T.accent, 2);
+    tm_card(BRI_OK[0], BRI_OK[1], BRI_OK[2], BRI_OK[3], 14, T.accent, T.accent, 3);
     ftext_c(&F_B24, BRI_OK[0] + BRI_OK[2] / 2, BRI_OK[1] + 12, TR("TAMAM"), T.on_accent);
 }
 
@@ -1177,13 +1182,14 @@ static void draw_break_modal(void)
     if (prev_mode == M_SETTINGS) draw_settings();
     else if (prev_mode == M_SUB) draw_sub();
     else draw_menu();
-    rrect(BRK_CARD[0], BRK_CARD[1], BRK_CARD[2], BRK_CARD[3], 22, T.surface, T.surface2, T.red, 3);
-    icon(&IC_mola_30, BRK_CARD[0] + 32, BRK_CARD[1] + 28, T.red);
-    ftext(&F_B28, BRK_CARD[0] + 74, BRK_CARD[1] + 28, "MOLA ZAMANI", T.fg);
-    ftext(&F_B22, BRK_CARD[0] + 32, BRK_CARD[1] + 92, "S\xC3\xBCr\xC3\xBC\xC5\x9F g\xC3\xBCvenli\xC4\x9Fi i\xC3\xA7in k\xC4\xB1sa bir mola verin.", T.mute);
-    rrect(BRK_SNOOZE[0], BRK_SNOOZE[1], BRK_SNOOZE[2], BRK_SNOOZE[3], 14, T.accent, T.accent, T.accent, 2);
+    tm_card(BRK_CARD[0], BRK_CARD[1], BRK_CARD[2], BRK_CARD[3], 22, T.surface, T.red, 3);
+    hz_well(BRK_CARD[0] + 28, BRK_CARD[1] + 24, 56, 56, 14, T.chip);
+    icon(&IC_mola_30, BRK_CARD[0] + 41, BRK_CARD[1] + 37, T.red);
+    ftext(&F_B28, BRK_CARD[0] + 98, BRK_CARD[1] + 34, "MOLA ZAMANI", T.fg);
+    ftext(&F_B22, BRK_CARD[0] + 32, BRK_CARD[1] + 102, "S\xC3\xBCr\xC3\xBC\xC5\x9F g\xC3\xBCvenli\xC4\x9Fi i\xC3\xA7in k\xC4\xB1sa bir mola verin.", T.mute);
+    tm_card(BRK_SNOOZE[0], BRK_SNOOZE[1], BRK_SNOOZE[2], BRK_SNOOZE[3], 14, T.accent, T.accent, 3);
     ftext_c(&F_B24, BRK_SNOOZE[0] + BRK_SNOOZE[2] / 2, BRK_SNOOZE[1] + 14, "30 DK ERTELE", T.on_accent);
-    rrect(BRK_RESET[0], BRK_RESET[1], BRK_RESET[2], BRK_RESET[3], 14, T.surface2, T.surface2, T.line, 3);
+    tm_card(BRK_RESET[0], BRK_RESET[1], BRK_RESET[2], BRK_RESET[3], 14, T.surface2, T.line, 3);
     ftext_c(&F_B24, BRK_RESET[0] + BRK_RESET[2] / 2, BRK_RESET[1] + 14, "SIFIRLA", T.fg);
 }
 
@@ -1476,9 +1482,10 @@ static void handle_touch(int st, int rx, int ry)
                         show_toast("SD kart bi\xC3\xA7imlendiriliyor...");
                         redraw();
                         sync();
-                        system("umount /mnt/extsd >/dev/null 2>&1");
-                        snprintf(cmd, sizeof cmd, "/sbin/mkfs.vfat -F 32 %s >/tmp/sdfmt.log 2>&1", dev);
+                        system("umount -f /mnt/extsd >/dev/null 2>&1; umount -l /mnt/extsd >/dev/null 2>&1");
+                        snprintf(cmd, sizeof cmd, "/sbin/mkfs.vfat -n TRIPMATE %s >/tmp/sdfmt.log 2>&1", dev);
                         rc = system(cmd);
+                        sync();
                         mkdir("/mnt/extsd", 0755);
                         snprintf(cmd, sizeof cmd, "mount -t vfat %s /mnt/extsd >/dev/null 2>&1", dev);
                         system(cmd);
