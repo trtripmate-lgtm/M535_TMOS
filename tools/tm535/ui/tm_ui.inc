@@ -1064,7 +1064,6 @@ static void draw_rideplay(void)
 
     /* Sol kart: Apple CarPlay */
     tm_card(24, 86, 394, 250, 22, T.surface, cp_act ? T.accent : ((g_rp_hold == 0) ? T.fg : T.line), 3);
-    if (cp_act) hz_disc_rad(221, 178, 72, T.accent, T.night ? 64 : 42);
     hz_well(181, 124, 80, 80, 20, T.chip);
     icon(&IC_carplay_48, 197, 140, cp_act ? T.accent : T.mute);
     if (cp_act) icon(&IC_check_24, 384, 102, T.accent);
@@ -1074,7 +1073,6 @@ static void draw_rideplay(void)
 
     /* Sag kart: Android Auto */
     tm_card(436, 86, 394, 250, 22, T.surface, aa_act ? T.good : ((g_rp_hold == 1) ? T.fg : T.line), 3);
-    if (aa_act) hz_disc_rad(633, 178, 72, T.good, T.night ? 56 : 36);
     hz_well(593, 124, 80, 80, 20, T.chip);
     icon(&IC_carplay_48, 609, 140, aa_act ? T.good : T.mute);
     if (aa_act) icon(&IC_check_24, 796, 102, T.good);
