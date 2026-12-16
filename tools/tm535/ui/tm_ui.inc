@@ -1796,7 +1796,14 @@ static void handle_touch(int st, int rx, int ry)
             if (g_focus_hold_fired) { g_focus_hold_fired = 0; return; }
             if (hit >= 0 && hit == was) {
                 L("HOME tap %d", hit);
-                if (hit == H_CP || hit == H_ACT) { mode = M_RIDEPLAY; dirty = 1; }
+                if (hit == H_CP || hit == H_ACT) {
+                    if (g_link_connected && engine_ok) {
+                        if (g_link_mode) start_androidauto();
+                        else start_carplay();
+                    } else {
+                        mode = M_RIDEPLAY; dirty = 1;
+                    }
+                }
                 else if (hit == H_BRI) {
                     int nb = ((g_bri / 10) % 10 + 1) * 10;
                     g_theme_mode = (nb < 50) ? 1 : 2;

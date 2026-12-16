@@ -1052,17 +1052,25 @@ int main(void) {
           } else {
             int j;
             char hx[200];
+            FILE *tf;
             hx[0] = 0;
             for (j = 0; j < m && j < 40; j++)
               sprintf(hx + strlen(hx), "%02x", b[j]);
             L("TUI event %zd bayt: %s", m, hx);
-            for (j = 0; j + 4 <= (int)m; j += 12) {
+            tf = fopen("/tmp/tui_events.log", "ae");
+            if (tf) {
+              fprintf(tf, "%ld mode=%d len=%zd hex=%s\n", now_ms(), mode, m, hx);
+              fclose(tf);
+            }
+            for (j = 0; j + 4 <= (int)m; j += 4) {
               uint32_t tcmd = 0;
               memcpy(&tcmd, b + j, 4);
-              if ((tcmd == 0x2095u || tcmd == 0x200au || tcmd == 0x200bu) &&
+              if ((tcmd == 0x2095u || tcmd == 0x2096u || tcmd == 0x200au ||
+                   tcmd == 0x200bu || tcmd == 0x2009u) &&
                   mode == M_CARPLAY) {
                 L("TUI CARPLAY HOME (0x%x) -> ana menuye donuluyor", tcmd);
                 stop_carplay();
+                break;
               }
             }
           }
