@@ -1,7 +1,7 @@
 # 20 — M535 (Ride Play Basic V3) TMOS Handoff ve Teknik Başvuru Rehberi
 
 > **Amaç:** Bu belge, projeyi devralacak herhangi bir mühendis veya yapay zeka ajanının sıfırdan bağlam aramadan **derleme, varlık (font/ikon) üretimi, SquashFS imaj paketleme, ADB/MTD4 flashlama, Wi-Fi OTA yayını, UI tasarım şablonları ve protokol ayrıntılarını** eksiksiz uygulayabilmesi için tek kaynak (Single Source of Truth) olarak hazırlanmıştır.
-> **Son güncelleme:** 16 Aralık 2026 — Aktif sürüm: **`v1.0.26`** (`Firmwares/M535v1.0.26_usr.upgrade`).
+> **Son güncelleme:** 16 Aralık 2026 — Aktif sürüm: **`v1.0.28`** (`Firmwares/M535v1.0.28_usr.upgrade`).
 
 ---
 
@@ -54,7 +54,7 @@
 
 ### 3.2 Motor → UI (Unix Socket `/tmp/tui_msg`)
 - `tm535` sunucu olarak `/tmp/tui_msg` soketini açar; `mpp_app` bağlanıp 12 baytlık `{ uint32_t cmd, uint32_t a, uint32_t b }` paketleri gönderir.
-- **`0x2095` (`TUI_USER_MSG_CARPLAY_HOME`)**, **`0x200a` (`APP_BAR_BACK`)**, **`0x200b` (`KILL_MIRROR_BACK2HOME`)**: CarPlay içindeki TripMate Home ikonuna basıldığında gelir → `mode == M_CARPLAY` iken `stop_carplay()` çağrılır.
+- **`0x1004`** (cihazda canlı doğrulandı: `04 10 00 00`, 4 bayt) ve `0x2095` / `0x200a` / `0x200b`: CarPlay içindeki TripMate Home ikonuna basıldığında gelir → `mode == M_CARPLAY` iken `stop_carplay()` çağrılır.
 - **CarPlay Home İkonu:** `libCarPlay.so` ayarları kalıcı `/mnt/UDISK/carplay.ini` dosyasından okur. `fix_carplay_ini()` açılışta `oemIconPath = /usr/bin/cp_home.png` ve `oemIconLabel = TripMate` satırlarını garanti altına alır.
 
 ---

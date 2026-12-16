@@ -1110,7 +1110,8 @@ static void stile(int idx, const ui_icon_t *ic, const char *name, const char *va
     const int *r = ST_TILE_R[idx];
     const ui_font_t *nf = (ftext_w(&F_B22, name) > r[2] - 28) ? &F_B18 : &F_B22;
     const ui_font_t *vf = (val && ftext_w(&F_B22, val) > r[2] - 28) ? &F_B18 : &F_B22;
-    tm_card(r[0], r[1], r[2], r[3], 18, T.surface, accent_border ? T.accent : T.line, 3);
+    (void)accent_border;
+    tm_card(r[0], r[1], r[2], r[3], 18, T.surface, T.line, 3);
     hz_well(r[0] + 16, r[1] + 16, 54, 54, 14, T.chip);
     icon(ic, r[0] + 16 + (54 - ic->w) / 2, r[1] + 16 + (54 - ic->h) / 2, T.accent);
     icon(&IC_ileri_30, r[0] + r[2] - 34, r[1] + 28, T.mute);
@@ -1719,10 +1720,51 @@ static void draw_carplay_notch(void)
     }
 }
 
+#define FB_R 30
+static int g_fb_x = CW - 48, g_fb_y = CH - 56;
+static int g_fb_on, g_fb_drag, g_fb_x0, g_fb_y0, g_fb_bx0, g_fb_by0;
+static int g_fb_dirty, g_fb_old_x, g_fb_old_y;
+
+static void fb_clamp(int *px, int *py)
+{
+    int x = *px, y = *py;
+    int miny = NOTCH_H + FB_R + 8;
+    if (x < FB_R + 6) x = FB_R + 6;
+    if (x > CW - FB_R - 6) x = CW - FB_R - 6;
+    if (y < miny) y = miny;
+    if (y > CH - FB_R - 6) y = CH - FB_R - 6;
+    *px = x; *py = y;
+}
+
+static void draw_carplay_float(void)
+{
+    if (!g_float_btn) return;
+    fb_clamp(&g_fb_x, &g_fb_y);
+    disc(g_fb_x, g_fb_y, FB_R, 0xFF0A0E16u, 0);
+    disc(g_fb_x, g_fb_y, FB_R, g_fb_drag ? 0xFFFFFFFFu : T.accent, 3);
+    icon(&IC_hedef_36, g_fb_x - 18, g_fb_y - 18, g_fb_drag ? T.accent : 0xFFFFFFFFu);
+}
+
+static void carplay_float_update(int old_x, int old_y)
+{
+    int x0 = (old_x < g_fb_x ? old_x : g_fb_x) - FB_R - 4;
+    int x1 = (old_x > g_fb_x ? old_x : g_fb_x) + FB_R + 4;
+    int y0 = (old_y < g_fb_y ? old_y : g_fb_y) - FB_R - 4;
+    int y1 = (old_y > g_fb_y ? old_y : g_fb_y) + FB_R + 4;
+    if (x0 < 0) x0 = 0;
+    if (y0 < 0) y0 = 0;
+    if (x1 > CW) x1 = CW;
+    if (y1 > CH) y1 = CH;
+    rect(x0, y0, x1 - x0, y1 - y0, C_CLEAR);
+    draw_carplay_float();
+    flush_rect(x0, y0, x1 - x0, y1 - y0);
+}
+
 static void draw_carplay(void)
 {
     rect(0, 0, CW, CH, C_CLEAR);
     draw_carplay_notch();
+    draw_carplay_float();
 }
 
 /* Sadece eski ve yeni centik araligini temizleyip yeniden cizer + kismi flush */
@@ -2112,6 +2154,42 @@ static void handle_touch(int st, int rx, int ry)
                         g_nd_dirty = 1;
                     }
                     else { stop_carplay(); }
+                    return;
+                }
+            }
+        }
+        if (g_float_btn) {
+            int fdx = x - g_fb_x, fdy = y - g_fb_y;
+            if (st == 1 && fdx * fdx + fdy * fdy <= (FB_R + 10) * (FB_R + 10)) {
+                g_fb_on = 1; g_fb_drag = 0;
+                g_fb_x0 = x; g_fb_y0 = y;
+                g_fb_bx0 = g_fb_x; g_fb_by0 = g_fb_y;
+                return;
+            }
+            if (g_fb_on) {
+                if (st == 2) {
+                    int dx = x - g_fb_x0, dy = y - g_fb_y0;
+                    if (!g_fb_drag && (dx > 12 || dx < -12 || dy > 12 || dy < -12)) g_fb_drag = 1;
+                    if (g_fb_drag) {
+                        int nx = g_fb_bx0 + dx, ny = g_fb_by0 + dy;
+                        fb_clamp(&nx, &ny);
+                        if (nx != g_fb_x || ny != g_fb_y) {
+                            if (!g_fb_dirty) { g_fb_old_x = g_fb_x; g_fb_old_y = g_fb_y; }
+                            g_fb_x = nx; g_fb_y = ny;
+                            g_fb_dirty = 1;
+                        }
+                    }
+                    return;
+                }
+                if (st == 0) {
+                    int was_drag = g_fb_drag;
+                    g_fb_on = 0; g_fb_drag = 0;
+                    if (was_drag) {
+                        if (!g_fb_dirty) { g_fb_old_x = g_fb_x; g_fb_old_y = g_fb_y; }
+                        g_fb_dirty = 1;
+                    } else {
+                        stop_carplay();
+                    }
                     return;
                 }
             }

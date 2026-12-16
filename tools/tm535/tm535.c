@@ -1065,8 +1065,8 @@ int main(void) {
             for (j = 0; j + 4 <= (int)m; j += 4) {
               uint32_t tcmd = 0;
               memcpy(&tcmd, b + j, 4);
-              if ((tcmd == 0x2095u || tcmd == 0x2096u || tcmd == 0x200au ||
-                   tcmd == 0x200bu || tcmd == 0x2009u) &&
+              if ((tcmd == 0x1004u || tcmd == 0x2095u || tcmd == 0x2096u ||
+                   tcmd == 0x200au || tcmd == 0x200bu || tcmd == 0x2009u) &&
                   mode == M_CARPLAY) {
                 L("TUI CARPLAY HOME (0x%x) -> ana menuye donuluyor", tcmd);
                 stop_carplay();
@@ -1197,6 +1197,10 @@ int main(void) {
     if (mode == M_CARPLAY && g_nd_dirty && !g_focus_mode) {
       carplay_notch_update(g_nd_old_cx);
       g_nd_dirty = 0;
+    }
+    if (mode == M_CARPLAY && g_fb_dirty && !g_focus_mode) {
+      carplay_float_update(g_fb_old_x, g_fb_old_y);
+      g_fb_dirty = 0;
     }
     if (dirty && !g_focus_mode && mode != M_CARPLAY &&
         now_ms() - last_redraw >= 33)
