@@ -165,7 +165,7 @@ Cihazdaki `tm_wota.inc`, `https://raw.githubusercontent.com/trtripmate-lgtm/OTA/
 
 ## 9. Bilinen Açık Konular / Sonraki Adımlar
 
-1. **Rootfs1 (`/dev/mtd3`) temizliği:** `tools/repack_rootfs.py` ile üretilen `Firmwares/M535_rootfs_clean.sqfs` (`3.862.528 B`) hazır; kullanıcı onayıyla `/dev/mtd3`'e yazıldığında 11 kullanılmayan kamera sürücüsü, `S50telnet` ve boot upgrade kontrolü kalkarak açılış daha da hızlanacak (~5.5 sn → ~3–4 sn).
+1. **Rootfs1 (`/dev/mtd3`) temizliği (TAMAMLANDI ✓):** `tools/repack_rootfs.py` ile üretilen `Firmwares/M535_rootfs_clean.sqfs` (`3.862.528 B`) `/dev/mtd3`'e yazıldı (11 kamera `.ko`, `S01logging`, `S11dev`, `S20urandom`, `S40network`, `S50telnet`, boot `upgrade` kaldırıldı; `application` öncelikli, `adbd` ve SD mount paralel).
 2. **BLE TPMS entegrasyonu:** UI tarafı (`g_tpms_enabled`, `SUB_TPMS`, ana ekran kartları, TM Kokpit TPMS satırı) hazır; `mpp_app` BLE TPMS verisini (`mpp_msg_get_tire_pressure_data`) okuyan köprü eklenecek.
 3. **Wi-Fi OTA sürüm eşitleme:** `trtripmate-lgtm/OTA` şu an `M535v1.0.11` sürümünde; son kararlı sürüm (örn. `v1.0.26`) hazır olduğunda OTA deposuna yayınlanabilir.
 4. **Android Auto saha testi:** `M_RIDEPLAY` 2 sn basılı tutma (`cmd:50 value:4`) eklendi, gerçek Android telefonla tam yansıtma testi yapılacak.
