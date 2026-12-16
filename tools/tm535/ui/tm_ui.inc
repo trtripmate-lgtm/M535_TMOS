@@ -342,25 +342,16 @@ static void apply_bri(int v)
 
 static void focus_mode_set(int on)
 {
-    int dfd;
-    unsigned long args[4] = { 0, 0, 0, 0 };
+    char b[48];
     g_focus_mode = on ? 1 : 0;
     if (g_focus_mode) g_focus_enter_ms = now_ms();
-    dfd = open("/dev/disp", O_RDWR);
-    if (dfd >= 0) {
-        if (g_focus_mode) {
-            int cur = ioctl(dfd, 0x103u, args);
-            if (cur > 0) g_focus_prev_bl = cur;
-            args[1] = 0;
-            ioctl(dfd, 0x102u, args);
-        } else {
-            args[1] = (unsigned long)(g_focus_prev_bl > 0 ? g_focus_prev_bl : 178);
-            ioctl(dfd, 0x102u, args);
-        }
-        close(dfd);
+    if (engine_ok) {
+        int bv = g_focus_mode ? 1 : (night_now() && g_theme_mode == 0 ? g_night_bri : g_bri);
+        snprintf(b, sizeof b, "{\"cmd\":64,\"ret\":1,\"value\":%d}", bv);
+        ucmd(b, 0, NULL, 0);
     }
-    L("ODAK MODU %s (bl=%d)", g_focus_mode ? "ACIK" : "KAPALI", g_focus_prev_bl);
-    if (!g_focus_mode) dirty = 1;
+    L("ODAK MODU %s", g_focus_mode ? "ACIK" : "KAPALI");
+    dirty = 1;
 }
 
 static void apply_theme(int send_motor)
@@ -1266,7 +1257,11 @@ static void draw_carplay(void)
 static void redraw(void)
 {
     long t_a = now_ms();
-    if (mode == M_MENU) draw_menu();
+    if (g_focus_mode) {
+        rect(0, 0, CW, CH, 0xFF000000u);
+        ftext_c(&F_B18, CW / 2, CH / 2 - 10, "Odak Modu \xC2\xB7 A\xC3\xA7mak i\xC3\xA7in dokunun", 0xFF282C34u);
+    }
+    else if (mode == M_MENU) draw_menu();
     else if (mode == M_SETTINGS) draw_settings();
     else if (mode == M_SUB) draw_sub();
     else if (mode == M_BRIGHT) draw_bright();
