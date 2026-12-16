@@ -1283,8 +1283,8 @@ static void handle_touch(int st, int rx, int ry)
     if (rawlog_left > 0 || st != 2) L("TS st=%d raw=%d,%d map=%d,%d mode=%d", st, rx, ry, x, y, mode);
 
     if (g_focus_mode) {
-        if (now_ms() - g_focus_enter_ms >= 350) {
-            g_focus_wake = (st != 0);
+        if (st == 1 && now_ms() - g_focus_enter_ms >= 250) {
+            g_focus_wake = 1;
             focus_mode_set(0);
         }
         return;
