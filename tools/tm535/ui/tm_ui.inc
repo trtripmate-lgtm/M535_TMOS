@@ -1192,22 +1192,53 @@ static void draw_rideplay(void)
     draw_toast();
 }
 
+static void hy_fillet(int x, int y, int cx, int cy, uint32_t fillc, uint32_t borc)
+{
+    int i, j, si, sj;
+    for (j = 0; j < 17; j++) {
+        int py = y + j;
+        if (py < 0 || py >= CH) continue;
+        for (i = 0; i < 17; i++) {
+            int px = x + i;
+            uint32_t bgc;
+            int r = 0, g = 0, b = 0;
+            if (px < 0 || px >= CW) continue;
+            bgc = g_hz_bg ? g_hz_bg[(size_t)py * CW + px] : T.bg;
+            for (sj = 0; sj < 3; sj++) for (si = 0; si < 3; si++) {
+                float dx = px + (si + 0.5f) / 3.0f - (float)cx;
+                float dy = py + (sj + 0.5f) / 3.0f - (float)cy;
+                float d = sqrtf(dx * dx + dy * dy);
+                uint32_t c = (d < 14.0f) ? bgc : ((d < 17.0f) ? borc : fillc);
+                r += (int)((c >> 16) & 255);
+                g += (int)((c >> 8) & 255);
+                b += (int)(c & 255);
+            }
+            cv[(size_t)py * CW + px] = 0xFF000000u | ((uint32_t)(r / 9) << 16) | ((uint32_t)(g / 9) << 8) | (uint32_t)(b / 9);
+        }
+    }
+}
+
 static void hy_settings_bubble(int sel)
 {
     const int *r = ST_TAB_R[sel];
     uint32_t bc = tm_mix(T.accent, T.bg, 62);
     uint32_t fc = hz_shade(T.surface, T.night ? -5 : -6);
-    int ya = r[1] - 8, yh = r[3] + 16;
+    int ya = r[1] - 8, yh = r[3] + 16, yb = ya + yh;
     /* Dis cerceve (sag kutu + aktif sol sekme koprusu) */
-    rrect(192, 72, 648, 388, 22, bc, bc, 0, 0);
-    if (sel == 0) rect(192, 72, 26, 26, bc);
+    rrect(192, 74, 650, 386, 20, bc, bc, 0, 0);
+    if (sel == 0) rect(192, 74, 24, 24, bc);
+    if (sel == 2) rect(192, 436, 24, 24, bc);
     rrect(16, ya, 184, yh, 20, bc, bc, 0, 0);
-    rect(168, ya, 32, yh, bc);
+    rect(170, ya, 28, yh, bc);
     /* Ic dolgu */
-    rrect(195, 75, 642, 382, 19, fc, fc, 0, 0);
-    if (sel == 0) rect(195, 75, 26, 26, fc);
+    rrect(195, 77, 644, 380, 17, fc, fc, 0, 0);
+    if (sel == 0) rect(195, 77, 24, 24, fc);
+    if (sel == 2) rect(195, 433, 24, 24, fc);
     rrect(19, ya + 3, 182, yh - 6, 17, fc, fc, 0, 0);
-    rect(168, ya + 3, 35, yh - 6, fc);
+    rect(170, ya + 3, 32, yh - 6, fc);
+    /* Ic bukey kose yaylari (3x3 anti-aliased) */
+    if (sel > 0) hy_fillet(178, ya - 14, 178, ya - 14, fc, bc);
+    if (sel < 2) hy_fillet(178, yb - 3, 178, yb + 14, fc, bc);
 }
 
 static void draw_settings(void)
