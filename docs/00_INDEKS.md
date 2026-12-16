@@ -59,7 +59,7 @@
 
 | İmaj | Ne içerir | Derlendi | Cihaz testi | Not |
 | --- | --- | --- | --- | --- |
-| `Firmwares/M535v1.0.31_usr.upgrade` | v1.0.30 + **Android Auto görüntü ölçekleme düzeltmesi** (`cmd:40` Android Auto için `img_w=1280, img_h=736`, CarPlay için `img_w=864, img_h=480`, `5.857.341 B`, SHA256 `9B258E2D...`) | evet (`16.12.2026`) | **Flash'tan açıldı ✓** (`mtd_flash`) | Güncel kalıcı `/usr` imajı |
+| `Firmwares/M535v1.0.31_usr.upgrade` | v1.0.30 + **Android Auto görüntü ölçekleme düzeltmesi** (`cmd:40` Android Auto `1280×736` / CarPlay `864×480` — CarPlay + Android Auto ikisi de tam ekran doğrulandı ✓, `5.857.341 B`, SHA256 `9B258E2D...`) | evet (`16.12.2026`) | **Flash + OTA ✓** (`M535v1.0.31`) | Güncel kararlı `/usr` imajı |
 | `Firmwares/M535v1.0.30_usr.upgrade` | v1.0.29 + **Android Auto protokol düzeltmesi** (`cmd:94 juices_mode=0/1` + `cmd:50 value:3` + `cmd:49` üst nibble `(v>>4)&0xF >= 1` algılama) + **ilk kareyle paralel erken `mpp_app` / BT / Wi-Fi başlatma** (`5.857.341 B`, SHA256 `4D8D933C...`) | evet (`16.12.2026`) | **Flash'tan açıldı ✓** (`mtd_flash`) | Önceki |
 | `Firmwares/M535_rootfs_clean.sqfs` | Optimize edilmiş `/` (`mtd3`): 9 kamera sensör `.ko` + 5 no-op/telnet servisi kaldırıldı (`vin_io`/`vin_v4l2` `/dev/media0` için korundu), `S10udev` `3 sn` timeout, `application` öncelikli + `adbd`/SD paralel (`3.862.528 B`, SHA256 `4226AABF...`) | evet (`16.12.2026`) | **Flash'tan açıldı ✓** (`mtd_flash` → `/dev/mtd3`) | Güncel kalıcı rootfs1 |
 | `Firmwares/M535v1.0.29_usr.upgrade` | v1.0.28 + **Yüzen kısayol tuşu varsayılan konumu `(815, 103)` (canlı `/dev/fb0` ölçümü) + `tm_cfg` kalıcı kayıt (`g_fb_x`, `g_fb_y`)** (`5.857.341 B`, SHA256 `78131B10...`) | evet (`16.12.2026`) | **Flash'tan açıldı ✓** (`mtd_flash`) | Önceki |

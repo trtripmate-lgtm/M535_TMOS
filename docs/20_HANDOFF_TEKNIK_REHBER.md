@@ -47,7 +47,7 @@
 | `94` | Link modu (`ret:2, juices_mode:0\|1`) | `0` = Apple CarPlay, `1` = Android Auto (açılışta `INIT_CMDS` ve `M_RIDEPLAY` 2 sn basılı tutma ile ayarlanır) |
 | `50` | Yansıtma başlatma modu (`ret:1, value:3`) | CarPlay ve Android Auto'nun ikisinde de `value:3` kullanılır |
 | `56` | Yansıtma oturumunu hazırla/sıfırla | Mod değişimi ve CarPlay başlatma öncesi |
-| `40` / `51` | CarPlay / Android Auto video katmanını aç | `start_carplay()` / `start_androidauto()` |
+| `40` / `51` | CarPlay / Android Auto video katmanını aç | `cmd:40`: CarPlay için `img_w:864, img_h:480`; **Android Auto için `img_w:1280, img_h:736`** (`win_w:854, win_h:480`) |
 | `52` | Yansıtmadan çık (`ret:2`) | `stop_carplay()` — ana menüye döner |
 | `53` | Yansıtma dokunma iletimi | `{"cmd":53,"ret":2,"st":0\|1\|2,"x":X,"y":Y}` (`1`=bas, `2`=sürükle, `0`=bırak) |
 | `64` | Ekran arka ışık parlaklığı (`value:1..100`) | **KRİTİK:** `value:0` göndermek `mgr0` ekranını kalıcı kapatır! Odak Modu için `value:1` + tam siyah `0xFF000000` kullanılır. `/dev/disp` `0x104`/`0x105` bu çekirdekte desteklenmez. |
@@ -87,10 +87,12 @@
   - iPhone X tarzı ters kavisli üst çentik: `NOTCH_H = 56`, `NOTCH_W = 192` (Mola + TPMS birlikteyse `316`), `NOTCH_FR = 16`, `F_B28` kalın yazı.
   - Sürükleme: `flush_rect()` ile yalnızca eski+yeni çentik şeridi (`~34×` daha az piksel, `<1 ms`, `FBIOPAN_DISPLAY` yok) güncellenir; dokunma paketleri birleştirilir. Tıklayınca ana menüye döner, sürükleyince `g_notch_cx` kaydedilir.
 
+- **Yüzen Kısayol Tuşu (`g_float_btn`):** CarPlay/AA üstünde `60×60` px koyu cam + vurgu halkalı, sürüklenebilir kısayol butonu (`FB_DEF_X=815, FB_DEF_Y=103`, `tm_cfg`'ye kalıcı kaydedilir, `flush_rect()` ile `<1 ms` sürüklenir, dokununca ana menüye döner).
+
 ### 4.5 Kalıcı Ayar Dosyası (`/mnt/UDISK/tm_cfg`)
-Format (17 tamsayı alanı):
+Format (19 tamsayı alanı):
 ```text
-TM535_V2 g_dash g_theme_color g_theme_mode g_bri g_night_start g_night_end g_night_bri g_float_btn g_cockpit_mola g_break_idx g_lang g_auto_cp g_notch_cx g_focus_enabled g_tpms_enabled g_cockpit_tpms g_link_mode
+TM535_V2 g_dash g_theme_color g_theme_mode g_bri g_night_start g_night_end g_night_bri g_float_btn g_cockpit_mola g_break_idx g_lang g_auto_cp g_notch_cx g_focus_enabled g_tpms_enabled g_cockpit_tpms g_link_mode g_fb_x g_fb_y
 ```
 
 ---
@@ -166,7 +168,7 @@ Cihazdaki `tm_wota.inc`, `https://raw.githubusercontent.com/trtripmate-lgtm/OTA/
 
 ## 9. Bilinen Açık Konular / Sonraki Adımlar
 
-1. **Rootfs1 (`/dev/mtd3`) temizliği (TAMAMLANDI ✓):** `tools/repack_rootfs.py` ile üretilen `Firmwares/M535_rootfs_clean.sqfs` (`3.862.528 B`) `/dev/mtd3`'e yazıldı (11 kamera `.ko`, `S01logging`, `S11dev`, `S20urandom`, `S40network`, `S50telnet`, boot `upgrade` kaldırıldı; `application` öncelikli, `adbd` ve SD mount paralel).
-2. **BLE TPMS entegrasyonu:** UI tarafı (`g_tpms_enabled`, `SUB_TPMS`, ana ekran kartları, TM Kokpit TPMS satırı) hazır; `mpp_app` BLE TPMS verisini (`mpp_msg_get_tire_pressure_data`) okuyan köprü eklenecek.
-3. **Wi-Fi OTA sürüm eşitleme:** `trtripmate-lgtm/OTA` şu an `M535v1.0.11` sürümünde; son kararlı sürüm (örn. `v1.0.26`) hazır olduğunda OTA deposuna yayınlanabilir.
-4. **Android Auto saha testi:** `M_RIDEPLAY` 2 sn basılı tutma (`cmd:50 value:4`) eklendi, gerçek Android telefonla tam yansıtma testi yapılacak.
+1. **Rootfs1 (`/dev/mtd3`) temizliği (TAMAMLANDI ✓):** `tools/repack_rootfs.py` ile üretilen `Firmwares/M535_rootfs_clean.sqfs` (`3.862.528 B`, SHA256 `4226AABF...`) `/dev/mtd3`'e yazıldı (9 kamera sensör `.ko`, `S01logging`, `S11dev`, `S20urandom`, `S40network`, `S50telnet`, boot `upgrade` kaldırıldı; `vin_io` + `vin_v4l2` `/dev/media0` için korundu; `application` öncelikli, `adbd` ve SD mount paralel).
+2. **Android Auto saha testi (TAMAMLANDI ✓):** `v1.0.31` ile `cmd:94 juices_mode=1` + `cmd:49` üst nibble algılama + `cmd:40` `1280×736` ölçekleme cihazda gerçek Android telefonla tam ekran temiz doğrulandı.
+3. **Wi-Fi OTA sürüm eşitleme (TAMAMLANDI ✓):** `trtripmate-lgtm/OTA` deposunda `M535v1.0.31` release + `m535/latest.json` yayınlandı.
+4. **BLE TPMS entegrasyonu (kalan tek donanım özelliği):** UI tarafı (`g_tpms_enabled`, `SUB_TPMS`, ana ekran kartları, TM Kokpit TPMS satırı) hazır; `mpp_app` BLE TPMS verisini (`mpp_msg_get_tire_pressure_data`) okuyan köprü eklenecek.
