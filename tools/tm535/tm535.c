@@ -984,15 +984,26 @@ int main(void) {
       n49 = ucmd("{\"cmd\":49,\"ret\":1}", 40, r49, sizeof r49);
       if (n49 >= 0) {
         if (r49[0] == '0') {
+          if (g_link_connected) {
+            g_link_connected = 0;
+            if (mode == M_RIDEPLAY) dirty = 1;
+          }
           auto_armed = 1;
           if (mode == M_CARPLAY) {
             L("AUTO CARPLAY bitti (telefon ayrildi)");
             stop_carplay();
           }
-        } else if (r49[0] == '2' && g_auto_cp && mode == M_MENU && auto_armed) {
-          auto_armed = 0;
-          L("AUTO CARPLAY baslatiliyor (cmd49=2)");
-          start_carplay();
+        } else if (r49[0] == '2') {
+          if (!g_link_connected) {
+            g_link_connected = 1;
+            if (mode == M_RIDEPLAY) dirty = 1;
+          }
+          if (g_auto_cp && (mode == M_MENU || mode == M_RIDEPLAY) && auto_armed) {
+            auto_armed = 0;
+            L("AUTO LINK baslatiliyor (cmd49=2, mode=%d)", g_link_mode);
+            if (g_link_mode) start_androidauto();
+            else start_carplay();
+          }
         }
       }
     }
@@ -1032,6 +1043,23 @@ int main(void) {
       press = -1;
       dirty = 1;
       focus_mode_set(1);
+    }
+    if (mode == M_RIDEPLAY && g_rp_hold >= 0 && !g_rp_hold_fired &&
+        now_ms() - g_rp_press_ms >= 2000) {
+      g_rp_hold_fired = 1;
+      g_link_mode = g_rp_hold;
+      g_rp_hold = -1;
+      cfg_save();
+      if (engine_ok) {
+        char c50[48];
+        ucmd("{\"cmd\":56,\"ret\":1}", 0, NULL, 0);
+        snprintf(c50, sizeof c50, "{\"cmd\":50,\"ret\":1,\"value\":%d}",
+                 g_link_mode ? 4 : 3);
+        ucmd(c50, 0, NULL, 0);
+      }
+      show_toast(g_link_mode ? "Android Auto modu aktif"
+                             : "Apple CarPlay modu aktif");
+      dirty = 1;
     }
     if (g_toast[0] && now_ms() > g_toast_until) {
       g_toast[0] = 0;

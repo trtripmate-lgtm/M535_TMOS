@@ -198,6 +198,8 @@ static long g_press_ms = 0;
 static int g_focus_enabled = 1, g_focus_mode = 0, g_focus_wake = 0, g_focus_hold_fired = 0;
 static long g_focus_enter_ms = 0;
 static int g_tpms_enabled = 0, g_cockpit_tpms = 0;
+static int g_link_mode = 0, g_link_connected = 0, g_rp_hold = -1, g_rp_hold_fired = 0;
+static long g_rp_press_ms = 0;
 
 #define EXB_X (CW - 114)
 #define EXB_Y 10
@@ -283,7 +285,7 @@ static void cfg_defaults(void)
     g_dash = 0; g_theme_color = 0; g_theme_mode = 0; g_bri = 80;
     g_night_start = 20 * 60; g_night_end = 7 * 60; g_night_bri = 40;
     g_float_btn = 1; g_cockpit_mola = 1; g_focus_enabled = 1;
-    g_tpms_enabled = 0; g_cockpit_tpms = 0;
+    g_tpms_enabled = 0; g_cockpit_tpms = 0; g_link_mode = 0;
     g_notch_cx = CW / 2; g_break_idx = 4; g_lang = 0; g_auto_cp = 1;
 }
 
@@ -292,9 +294,9 @@ static void cfg_load(void)
     FILE *f = fopen("/mnt/UDISK/tm_cfg", "re");
     if (!f) f = fopen("/tmp/tm_cfg", "re");
     if (f) {
-        int d = 0, c = 0, m = 0, b = 80, ns = 1200, ne = 420, nb = 40, fb = 1, cm = 1, br = 3, lg2 = 0, ac = 1, nx = CW / 2, fe = 1, te = 0, ct = 0;
-        int n = fscanf(f, "TM535_V2 %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d",
-                       &d, &c, &m, &b, &ns, &ne, &nb, &fb, &cm, &br, &lg2, &ac, &nx, &fe, &te, &ct);
+        int d = 0, c = 0, m = 0, b = 80, ns = 1200, ne = 420, nb = 40, fb = 1, cm = 1, br = 3, lg2 = 0, ac = 1, nx = CW / 2, fe = 1, te = 0, ct = 0, lm = 0;
+        int n = fscanf(f, "TM535_V2 %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d",
+                       &d, &c, &m, &b, &ns, &ne, &nb, &fb, &cm, &br, &lg2, &ac, &nx, &fe, &te, &ct, &lm);
         if (n >= 13) {
             if (d >= 0 && d < M535_DASH_CNT) g_dash = d;
             if (c >= 0 && c < TM_THEME_COLORS) g_theme_color = c;
@@ -312,6 +314,7 @@ static void cfg_load(void)
             if (n >= 14) g_focus_enabled = fe ? 1 : 0;
             if (n >= 15) g_tpms_enabled = te ? 1 : 0;
             if (n >= 16) g_cockpit_tpms = ct ? 1 : 0;
+            if (n >= 17) g_link_mode = lm ? 1 : 0;
         }
         fclose(f);
     }
@@ -322,11 +325,11 @@ static void cfg_save(void)
     FILE *f = fopen("/mnt/UDISK/tm_cfg", "we");
     if (!f) f = fopen("/tmp/tm_cfg", "we");
     if (f) {
-        fprintf(f, "TM535_V2 %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\n",
+        fprintf(f, "TM535_V2 %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\n",
                 g_dash, g_theme_color, g_theme_mode, g_bri,
                 g_night_start, g_night_end, g_night_bri,
                 g_float_btn, g_cockpit_mola, g_break_idx, g_lang, g_auto_cp, g_notch_cx, g_focus_enabled,
-                g_tpms_enabled, g_cockpit_tpms);
+                g_tpms_enabled, g_cockpit_tpms, g_link_mode);
         fflush(f);
         fsync(fileno(f));
         fclose(f);
@@ -1054,27 +1057,30 @@ static void read_bt_device_info(char *bt_name, size_t bn_sz, char *dev_id, size_
 static void draw_rideplay(void)
 {
     char bt_name[64], dev_id[64], b[128];
+    int cp_act = (g_link_mode == 0), aa_act = (g_link_mode == 1);
     read_bt_device_info(bt_name, sizeof bt_name, dev_id, sizeof dev_id);
     hz_bg_tex(0);
     draw_topbar("RIDE PLAY", 1);
 
     /* Sol kart: Apple CarPlay */
-    tm_card(24, 86, 394, 250, 22, T.surface, T.accent, 3);
-    hz_disc_rad(221, 178, 72, T.accent, T.night ? 64 : 42);
-    hz_well(181, 130, 80, 80, 20, T.chip);
-    icon(&IC_carplay_48, 197, 146, T.accent);
-    ftext_c(&F_B34, 221, 228, "Apple CarPlay", T.fg);
-    ftext_c(&F_B18, 221, 276, "Kablosuz iPhone ba\xC4\x9Flant\xC4\xB1s\xC4\xB1", T.mute);
-    ftext_c(&F_B18, 221, 304, engine_ok ? "Ba\xC5\x9Flatmak i\xC3\xA7in dokunun" : "Ba\xC5\x9Flat\xC4\xB1l\xC4\xB1yor...", T.accent_text);
+    tm_card(24, 86, 394, 250, 22, T.surface, cp_act ? T.accent : ((g_rp_hold == 0) ? T.fg : T.line), 3);
+    if (cp_act) hz_disc_rad(221, 178, 72, T.accent, T.night ? 64 : 42);
+    hz_well(181, 124, 80, 80, 20, T.chip);
+    icon(&IC_carplay_48, 197, 140, cp_act ? T.accent : T.mute);
+    if (cp_act) icon(&IC_check_24, 384, 102, T.accent);
+    ftext_c(&F_B34, 221, 218, "Apple CarPlay", T.fg);
+    ftext_c(&F_B18, 221, 266, cp_act ? (g_link_connected ? "Ba\xC4\x9Fl\xC4\xB1! Yans\xC4\xB1tmak i\xC3\xA7in dokunun" : "Aktif \xC2\xB7 Ba\xC4\x9Flant\xC4\xB1 bekleniyor...") : "Ge\xC3\xA7mek i\xC3\xA7in 2 sn bas\xC4\xB1l\xC4\xB1 tutun", cp_act ? T.accent_text : T.mute);
+    ftext_c(&F_B18, 221, 296, cp_act ? "Kablosuz iPhone ba\xC4\x9Flant\xC4\xB1s\xC4\xB1" : "Beklemede", T.mute);
 
     /* Sag kart: Android Auto */
-    tm_card(436, 86, 394, 250, 22, T.surface, T.good, 3);
-    hz_disc_rad(633, 178, 72, T.good, T.night ? 56 : 36);
-    hz_well(593, 130, 80, 80, 20, T.chip);
-    icon(&IC_carplay_48, 609, 146, T.good);
-    ftext_c(&F_B34, 633, 228, "Android Auto", T.fg);
-    ftext_c(&F_B18, 633, 276, "Kablosuz Android ba\xC4\x9Flant\xC4\xB1s\xC4\xB1", T.mute);
-    ftext_c(&F_B18, 633, 304, engine_ok ? "Ba\xC5\x9Flatmak i\xC3\xA7in dokunun" : "Ba\xC5\x9Flat\xC4\xB1l\xC4\xB1yor...", T.good);
+    tm_card(436, 86, 394, 250, 22, T.surface, aa_act ? T.good : ((g_rp_hold == 1) ? T.fg : T.line), 3);
+    if (aa_act) hz_disc_rad(633, 178, 72, T.good, T.night ? 56 : 36);
+    hz_well(593, 124, 80, 80, 20, T.chip);
+    icon(&IC_carplay_48, 609, 140, aa_act ? T.good : T.mute);
+    if (aa_act) icon(&IC_check_24, 796, 102, T.good);
+    ftext_c(&F_B34, 633, 218, "Android Auto", T.fg);
+    ftext_c(&F_B18, 633, 266, aa_act ? (g_link_connected ? "Ba\xC4\x9Fl\xC4\xB1! Yans\xC4\xB1tmak i\xC3\xA7in dokunun" : "Aktif \xC2\xB7 Ba\xC4\x9Flant\xC4\xB1 bekleniyor...") : "Ge\xC3\xA7mek i\xC3\xA7in 2 sn bas\xC4\xB1l\xC4\xB1 tutun", aa_act ? T.good : T.mute);
+    ftext_c(&F_B18, 633, 296, aa_act ? "Kablosuz Android ba\xC4\x9Flant\xC4\xB1s\xC4\xB1" : "Beklemede", T.mute);
 
     /* Alt bilgi karti: BT Adi + Device ID */
     tm_card(24, 354, 806, 108, 18, T.surface, T.line, 3);
@@ -1605,12 +1611,30 @@ static void handle_touch(int st, int rx, int ry)
             }
         }
     } else if (mode == M_RIDEPLAY) {
-        if (st == 0) {
+        if (st == 1) {
+            if (inrect(x, y, 24, 86, 394, 250)) { g_rp_hold = 0; g_rp_press_ms = now_ms(); g_rp_hold_fired = 0; dirty = 1; }
+            else if (inrect(x, y, 436, 86, 394, 250)) { g_rp_hold = 1; g_rp_press_ms = now_ms(); g_rp_hold_fired = 0; dirty = 1; }
+        } else if (st == 0) {
+            int was = g_rp_hold;
+            g_rp_hold = -1; dirty = 1;
+            if (g_rp_hold_fired) { g_rp_hold_fired = 0; return; }
             if (inrect(x, y, ST_BACK_R[0], ST_BACK_R[1], ST_BACK_R[2], ST_BACK_R[3])) {
                 mode = M_MENU; dirty = 1; return;
             }
-            if (inrect(x, y, 24, 86, 394, 250) && engine_ok) { start_carplay(); return; }
-            if (inrect(x, y, 436, 86, 394, 250) && engine_ok) { start_androidauto(); return; }
+            {
+                int hit_m = inrect(x, y, 24, 86, 394, 250) ? 0 : (inrect(x, y, 436, 86, 394, 250) ? 1 : -1);
+                if (hit_m >= 0 && hit_m == was) {
+                    if (hit_m == g_link_mode && g_link_connected && engine_ok) {
+                        if (g_link_mode) start_androidauto();
+                        else start_carplay();
+                    } else if (hit_m != g_link_mode) {
+                        show_toast("Mod ge\xC3\xA7i\xC5\x9Fi i\xC3\xA7in 2 sn bas\xC4\xB1l\xC4\xB1 tutun");
+                    } else {
+                        show_toast("Ba\xC4\x9Flant\xC4\xB1 bekleniyor...");
+                    }
+                    return;
+                }
+            }
         }
     } else if (mode == M_SETTINGS) {
         if (st == 0) {
