@@ -1,6 +1,6 @@
 # 00 — M535 / Ride Play Basic V3 TMOS Doküman İndeksi
 
-> **Oturum girişi:** Yeni oturumda önce bu dosyanın "Hızlı durum" bölümünü oku.
+> **Oturum girişi / Handoff:** Yeni oturumda önce bu dosyanın "Hızlı durum" bölümünü ve tam teknik başvuru / derleme / OTA / tasarım şablonu rehberi olan **`docs/20_HANDOFF_TEKNIK_REHBER.md`** dosyasını oku.
 
 ## Hızlı durum (son güncelleme: 15 Aralık 2026)
 
@@ -59,7 +59,8 @@
 
 | İmaj | Ne içerir | Derlendi | Cihaz testi | Not |
 | --- | --- | --- | --- | --- |
-| `Firmwares/M535v1.0.25_usr.upgrade` | v1.0.24 + **CarPlay Home ikonu & dönüş düzeltmesi** (`fix_carplay_ini` ile `/mnt/UDISK/carplay.ini` → `/usr/bin/cp_home.png` + `/tmp/tui_msg` `0x2095`/`0x200a`/`0x200b` → `stop_carplay()`) + **stok Allwinner `/usr/sbin/newfs_msdos -F 32` ile gerçek FAT32 SD biçimlendirme & boş dizin doğrulaması** (`5.857.341 B`, SHA256 `9093B669...`) | evet (`16.12.2026`) | **Flash'tan açıldı ✓** (`mtd_flash`) | Güncel kalıcı imaj |
+| `Firmwares/M535v1.0.26_usr.upgrade` | v1.0.25 + **5" ekranda rahat okunabilir büyütülmüş TM Kokpit** (`NOTCH_H=56`, `NOTCH_W=192/316`, `NOTCH_FR=16`, `F_B28` kalın font + büyütülmüş önizleme) + **`docs/20_HANDOFF_TEKNIK_REHBER.md`** tam handoff rehberi (`5.853.245 B`, SHA256 `DDA6F0C2...`) | evet (`16.12.2026`) | **Flash'tan açıldı ✓** (`mtd_flash`) | Güncel kalıcı imaj |
+| `Firmwares/M535v1.0.25_usr.upgrade` | v1.0.24 + **CarPlay Home ikonu & dönüş düzeltmesi** (`fix_carplay_ini` ile `/mnt/UDISK/carplay.ini` → `/usr/bin/cp_home.png` + `/tmp/tui_msg` `0x2095`/`0x200a`/`0x200b` → `stop_carplay()`) + **stok Allwinner `/usr/sbin/newfs_msdos -F 32` ile gerçek FAT32 SD biçimlendirme & boş dizin doğrulaması** (`5.857.341 B`, SHA256 `9093B669...`) | evet (`16.12.2026`) | **Flash'tan açıldı ✓** (`mtd_flash`) | Önceki |
 | `Firmwares/M535v1.0.24_usr.upgrade` | v1.0.23 + **CarPlay TM Kokpit kısmi (dirty-rect) çizim (`flush_rect` + `carplay_notch_update` + dokunma olay birleştirme):** tam ekran 854×480 döndürme ve `FBIOPAN_DISPLAY` beklemesi kaldırıldı (~34× daha az piksel, <1 ms akıcı sürükleme + canlı mola dakika güncellemesi, `5.853.245 B`, SHA256 `042D6AD0...`) | evet (`16.12.2026`) | **Flash'tan açıldı ✓** (`mtd_flash`) | Önceki |
 | `Firmwares/M535v1.0.23_usr.upgrade` | v1.0.22 + **Ayarlar baloncuğu düzeltmesi:** 3×3 yumuşatmalı iç bükey köşe yayları (`hy_fillet`) + `sel == 0/2` tam hizalama (`5.853.245 B`, SHA256 `31C2793D...`) | evet (`16.12.2026`) | **Flash'tan açıldı ✓** (`mtd_flash`) | Önceki |
 | `Firmwares/M535v1.0.22_usr.upgrade` | v1.0.21 + **M669 üst BİLGİ & 10 parçalı PARLAKLIK banner'ı** + **ayarlarda aktif sekme bağlı çerçeveli baloncuk (`hy_settings_bubble`)** + **TM Kokpit yan yana `Açık / Kapalı / Ortala` ve canlı CarPlay önizleme** (`5.853.245 B`, SHA256 `C39D0680...`) | evet (`16.12.2026`) | **Flash'tan açıldı ✓** (`mtd_flash`) | Önceki |

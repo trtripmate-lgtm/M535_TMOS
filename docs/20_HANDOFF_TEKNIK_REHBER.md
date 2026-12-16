@@ -1,0 +1,171 @@
+# 20 — M535 (Ride Play Basic V3) TMOS Handoff ve Teknik Başvuru Rehberi
+
+> **Amaç:** Bu belge, projeyi devralacak herhangi bir mühendis veya yapay zeka ajanının sıfırdan bağlam aramadan **derleme, varlık (font/ikon) üretimi, SquashFS imaj paketleme, ADB/MTD4 flashlama, Wi-Fi OTA yayını, UI tasarım şablonları ve protokol ayrıntılarını** eksiksiz uygulayabilmesi için tek kaynak (Single Source of Truth) olarak hazırlanmıştır.
+> **Son güncelleme:** 16 Aralık 2026 — Aktif sürüm: **`v1.0.26`** (`Firmwares/M535v1.0.26_usr.upgrade`).
+
+---
+
+## 1. Donanım ve Sistem Mimarisi Özeti
+
+| Özellik | Değer / Ayrıntı |
+| --- | --- |
+| **Ürün / Kart** | Ride Play Basic V3 (**M535**), 5" ekran, kamera yok, GPS yok, 433 MHz yok (BLE TPMS altyapısı opsiyonel) |
+| **İşlemci / RAM** | **Allwinner V851S** (ARMv7 hard-float), ~128 MB RAM (`~72 MB` Linux görünür), Linux `4.9.191`, `musl-armhf` (`/lib/ld-musl-armhf.so.1`) |
+| **Ekran (`/dev/fb0`)** | Fiziksel `480×854` portre çift tampon (`nbuf=2`, `FBIOPAN_DISPLAY`); TMOS tuvali `854×480` yatay (`CW=854, CH=480`), yazılım CW döndürme + kısmi `flush_rect()` |
+| **Dokunmatik** | `sitronix_ts_i2c` (`/dev/input/event3`), ~2.86 sn'de hazır; ABS aralığı `479×853` bildirse de gelen koordinatlar doğrudan yatay `0..853 × 0..479` (1:1 eşleme). **Kritik not:** Sitronix basılı tutulurken her pakette `ABS_MT_TRACKING_ID >= 0` (`p_down=1`) yollar → `tm535.c` içinde `else if (p_down && (!touching || g_focus_mode))` korunmalıdır, yoksa 2 sn basılı tutma bozulur. |
+| **Wi-Fi / BT** | AIC8800 (`aic8800_bsp/btlpm/fdrv.ko`), `wpa_supplicant` + `/sbin/wpa_cli` + `/sbin/udhcpc`, Bluetooth için stok `gocsdk` (`/dev/ttyS2`) |
+| **SPI NOR Flash (`/proc/mtd`)** | `mtd0..mtd2`: Boot0 / U-Boot / DTB / Kernel (**ASLA DOKUNMA**)<br>`mtd3` (`rootfs`, `0x3f0000` = `4.128.768 B`): `/` kök dosya sistemi (SquashFS XZ)<br>`mtd4` (`extend`, `0x7a0000` = `7.995.392 B`): `/usr` bölümü (SquashFS XZ, TMOS burada yaşar) |
+| **Mimari Prensip** | Stok `/usr/bin/application` ve `/usr/bin/res.disk` kaldırılır; yerine tek statik-bağımlılıklı C ikilisi `tm535` → `/usr/bin/application` konur. Stok `mpp_app` (CarPlay/Android Auto/ses/arka ışık) ve `gocsdk` (BT) **aynen kalır**. |
+| **GitHub Depoları** | Kaynak kod: `https://github.com/trtripmate-lgtm/M535_TMOS` (`main`)<br>OTA sunucu: `https://github.com/trtripmate-lgtm/OTA` (`m535/latest.json` + GitHub Releases) |
+
+---
+
+## 2. Proje Dosya Haritası
+
+| Yol | Görevi |
+| --- | --- |
+| `tools/tm535/tm535.c` | Ana uygulama: `fb0` çift tampon + `flush_alpha()` (açılış fade-in) + `flush_rect()` (CarPlay TM Kokpit kısmi çizim), `sitronix_ts_i2c` okuma, UDP `127.0.0.1:7080` motor istemcisi, `/tmp/tui_msg` sunucusu (`0x2095` CarPlay Home dönüşü), `fix_carplay_ini()`, ana olay döngüsü |
+| `tools/tm535/ui/tm_ui.inc` | Tüm TMOS arayüzü: 12 renk × 2 görünüm (Gece/Gündüz) tema motoru, 7 dokulu ana ekran teması, 3D gölge/cam/doku ilkelleri (`tm_card`, `hz_bg`, `hz_conic_ring`, `hz_well`, `hy_settings_bubble`, `hy_fillet`), `M_MENU`, `M_RIDEPLAY`, `M_SETTINGS`, `M_SUB` alt sayfaları, `M_CARPLAY` TM Kokpit çentiği, `draw_toast` / `show_bri_banner`, `cfg_load`/`cfg_save`, `sysmon_poll`, SD biçimlendirme (`newfs_msdos`) |
+| `tools/tm535/ui/tm_wota.inc` | Sürüm sabitleri (`M535_VER_STR`, `M535_VER_CODE`), Wi-Fi tarama (`wpa_cli`), 854×480 dokunmatik QWERTY klavye, OpenSSL 1.1 (`dlopen("/lib/libssl.so.1.1")`) HTTPS istemcisi, GitHub `m535/latest.json` kontrolü, indirip doğrulayarak doğrudan `/dev/mtd4` flashlama |
+| `tools/tm535/ui/tm_lang.h` | 9 dil paketi (`en/de/fr/it/es/pt/nl/pl/ru` + `tr`, `TM_LANG_N = 813`), `TR("...")` makrosuyla anında çeviri |
+| `tools/tm535/ui/gen_assets.py` | Font (`F_B14..F_B34`, `F_S40`, `F_S56`) ve ikon (`IC_*`, gerçek Apple / Android Auto / Odak vektörleri dahil) üreteci → `ui_assets.h` |
+| `tools/tm535/ui/ui_assets.h` | `gen_assets.py` tarafından üretilen gömülü 8-bit alfa glif ve ikon tabloları |
+| `tools/tm535/build.sh` | WSL `Tmapp_test` içinde `musl-armhf` çapraz derleme betiği → `tools/tm535/sd/tm535/tm535` |
+| `tools/repack_v3.py` | Stok `extracted/part2.sqfs` üzerine `tm535` + `cp_home.png` + `carplay.ini` koyup gereksiz stok araçları çıkararak `Firmwares/M535v<ver>_usr.upgrade` (`SquashFS XZ 256K` + `1024 B` hizalama + `61 B` ASCII trailer) üretir |
+| `tools/repack_rootfs.py` | Opsiyonel `/dev/mtd3` (`rootfs1`) temizleyici: 11 gereksiz kamera `.ko` modülü, `S50telnet` ve boot `upgrade` kontrolünü çıkarır → `Firmwares/M535_rootfs_clean.sqfs` (henüz flashlanmadı, hazır bekliyor) |
+| `scratchpad/mtd_flash` | Cihazda `/dev/mtd4` üzerine `MEMGETINFO` + `MEMERASE` + 4 KB yazma & geri-okuma doğrulamalı ARMv7 flash aracı |
+
+---
+
+## 3. Motor Protokolü (`mpp_app` ↔ `tm535`)
+
+### 3.1 UI → Motor (UDP JSON `127.0.0.1:7080`, her komut yeni soket)
+| `cmd` | İşlev | Örnek / Not |
+| --- | --- | --- |
+| `0` | Motor hazır sorgusu (`ret:1`) | Açılışta cevap gelene kadar beklenir (~2.1 sn) |
+| `49` | Telefon bağlantı durumu (`ret:1`) | `0` = bağlı değil, `2` = bağlı (300 ms'de bir sorgulanır; `2` olunca otomatik yansıtma) |
+| `50` | Link modu (`ret:1, value:3\|4`) | `3` = Apple CarPlay, `4` = Android Auto (`M_RIDEPLAY` 2 sn basılı tutunca değiştirilir) |
+| `56` | Yansıtma oturumunu hazırla/sıfırla | Mod değişimi ve CarPlay başlatma öncesi |
+| `40` / `51` | CarPlay / Android Auto video katmanını aç | `start_carplay()` / `start_androidauto()` |
+| `52` | Yansıtmadan çık (`ret:2`) | `stop_carplay()` — ana menüye döner |
+| `53` | Yansıtma dokunma iletimi | `{"cmd":53,"ret":2,"st":0\|1\|2,"x":X,"y":Y}` (`1`=bas, `2`=sürükle, `0`=bırak) |
+| `64` | Ekran arka ışık parlaklığı (`value:1..100`) | **KRİTİK:** `value:0` göndermek `mgr0` ekranını kalıcı kapatır! Odak Modu için `value:1` + tam siyah `0xFF000000` kullanılır. `/dev/disp` `0x104`/`0x105` bu çekirdekte desteklenmez. |
+| `153` | Gece modu bildirimi (`value:0\|1`) | CarPlay'e gece/gündüz harita teması bildirir |
+
+### 3.2 Motor → UI (Unix Socket `/tmp/tui_msg`)
+- `tm535` sunucu olarak `/tmp/tui_msg` soketini açar; `mpp_app` bağlanıp 12 baytlık `{ uint32_t cmd, uint32_t a, uint32_t b }` paketleri gönderir.
+- **`0x2095` (`TUI_USER_MSG_CARPLAY_HOME`)**, **`0x200a` (`APP_BAR_BACK`)**, **`0x200b` (`KILL_MIRROR_BACK2HOME`)**: CarPlay içindeki TripMate Home ikonuna basıldığında gelir → `mode == M_CARPLAY` iken `stop_carplay()` çağrılır.
+- **CarPlay Home İkonu:** `libCarPlay.so` ayarları kalıcı `/mnt/UDISK/carplay.ini` dosyasından okur. `fix_carplay_ini()` açılışta `oemIconPath = /usr/bin/cp_home.png` ve `oemIconLabel = TripMate` satırlarını garanti altına alır.
+
+---
+
+## 4. Tasarım Şablonları ve Görsel Kurallar (M669_new Referanslı 5" 854×480)
+
+### 4.1 Renk Sistemi ve Görünüm
+- **12 vurgu rengi** (`THEME_SWATCH[12]`) × **Gece / Gündüz / Otomatik** (`g_theme_mode`: `0=Otomatik`, `1=Gece`, `2=Gündüz`).
+- **Parlaklık kuralı:** Alt dock `IŞIK` tuşu her dokunuşta `+10%` artar (`10..100 → 10`). `< 50%` iken Gece, `>= 50%` iken Gündüz teması aktif olur. Dokunuşta üstte 10 segmentli M669 `PARLAKLIK` banner'ı (`show_bri_banner`) 2.6 sn görünür.
+- **Gece modu saatleri:** 10 dakikalık adımlarla (`00:00..23:50`) ayarlanır; `cfg_load()` eski değerleri 10 dk'ya yuvarlar.
+
+### 4.2 3D Derinlik, Doku ve Bileşen İlkelleri (`tm_ui.inc`)
+- **`hz_bg()` + `hz_bg_tex(style)`:** Önbellekli dikey gradyan + tema bazlı üst-merkez radyal vurgu parlaması + doku katmanı (`0`: düz, `1`: karbon fiber örgü, `2`: teknik ızgara, `3`: yarış şeritleri).
+- **`tm_card(x, y, w, h, r, bg, border, bw)`:** 3 katmanlı yumuşak alt gölge + üst iç cam parlaması (1 px highlight) + kenarlık.
+- **`hz_well(...)` / `hz_conic_ring(...)`:** İkon yuvaları ve konik metalik halka (Kronograf teması).
+- **Üst BİLGİ & PARLAKLIK Banner'ı (`draw_toast`):** Ekranın üst ortasında (`y=12, h=58`) 3D gölgeli kapsül, sol renkli şerit + etiket (`BİLGİ` / `PARLAKLIK`) + metin veya 10 segmentli çubuk.
+- **Bağlı Ayarlar Baloncuğu (`hy_settings_bubble` + `hy_fillet`):** Ayarlarda sol sekmeler (`EKRAN`, `SÜRÜŞ`, `SİSTEM`) ile sağ ayar kutusu birleşik klasör sekmesi oluşturur; birleşim köşeleri 3×3 alt-piksel yumuşatmalı iç bükey yaylarla (`hy_fillet`) çizilir.
+- **Geri Butonu (`ST_BACK_R`):** `84×58` px (5" ekranda eldivenle kolay basım).
+
+### 4.3 Ana Ekran Düzeni (7 Tema)
+- **7 Tema (`g_dash = 0..6`):** `Hibrit`, `Klasik`, `Sport HUD`, `Karbon`, `Kronograf`, `Enstrüman`, `Blok`.
+- **Kartlar:** `Mola Sayacı` (fabrika ayarı **90 dk**, `g_break_idx = 4`), `Ride Play` (`M_RIDEPLAY` seçim ekranını açar), sağ/3. kartta `g_tpms_enabled == 1` ise **Lastik Basıncı**, `0` (varsayılan) ise **Görünüm (Otomatik / Gece / Gündüz)** geçiş kartı.
+- **Alt Yüzen Cam Dock (3 geniş buton):** `IŞIK %xx` | `ODAK` (2 sn basılı tutunca Odak Modu) | `AYARLAR`.
+- **Odaklanma Modu (`g_focus_mode`):** `cmd:64 value:1` + tek seferlik tam siyah `0xFF000000` çizimi + çizim döngüsü durur (`zero redraw`). 1000 ms koruma sonrası yeni dokunuşla (`st == 1`) veya fiziksel tuşla uyanır.
+
+### 4.4 Ride Play Seçim Ekranı (`M_RIDEPLAY`) ve CarPlay TM Kokpit
+- **`M_RIDEPLAY`:** Apple CarPlay ve Android Auto kartları (gerçek vektör ikonlar `IC_apple_48`, `IC_android_48`; ikon arkası sade/dairesiz), canlı `/mnt/UDISK/bt_conf.ini` (`localname`) & `/mnt/UDISK/carplay.ini` (`deviceId`). Farklı moda geçmek için **2 sn basılı tutma**, bağlıysa (`cmd:49 == 2`) dokununca veya otomatik yansıtma.
+- **TM Kokpit Çentiği (`draw_carplay_notch` + `carplay_notch_update`):**
+  - iPhone X tarzı ters kavisli üst çentik: `NOTCH_H = 56`, `NOTCH_W = 192` (Mola + TPMS birlikteyse `316`), `NOTCH_FR = 16`, `F_B28` kalın yazı.
+  - Sürükleme: `flush_rect()` ile yalnızca eski+yeni çentik şeridi (`~34×` daha az piksel, `<1 ms`, `FBIOPAN_DISPLAY` yok) güncellenir; dokunma paketleri birleştirilir. Tıklayınca ana menüye döner, sürükleyince `g_notch_cx` kaydedilir.
+
+### 4.5 Kalıcı Ayar Dosyası (`/mnt/UDISK/tm_cfg`)
+Format (17 tamsayı alanı):
+```text
+TM535_V2 g_dash g_theme_color g_theme_mode g_bri g_night_start g_night_end g_night_bri g_float_btn g_cockpit_mola g_break_idx g_lang g_auto_cp g_notch_cx g_focus_enabled g_tpms_enabled g_cockpit_tpms g_link_mode
+```
+
+---
+
+## 5. Derleme, Varlık Üretimi ve İmaj Paketleme
+
+> **Ortam kuralı:** Çapraz derleme ve SquashFS paketleme **WSL `Tmapp_test`** içinde; font/ikon (`ui_assets.h`) üretimi `PIL + fontTools` kurulu olan **WSL `Ubuntu`** içinde yapılır. Windows kabuğu PowerShell 5.1'dir (`&&` yerine `;` kullan).
+
+### 5.1 Varlık (`ui_assets.h`) Yenileme (yalnız `gen_assets.py` değişirse)
+```powershell
+wsl -d Ubuntu -- python3 /mnt/c/Users/murat/Projects/M535_TMOS/tools/tm535/ui/gen_assets.py
+```
+
+### 5.2 Derleme (`tm535`) ve `/usr` İmaj Paketleme (`M535v<ver>_usr.upgrade`)
+1. `tools/tm535/ui/tm_wota.inc` içinde `M535_VER_STR` ve `M535_VER_CODE` değerlerini artır.
+2. Derle ve paketle:
+```powershell
+wsl -d Tmapp_test -- sh -c "cd /mnt/c/Users/murat/Projects/M535_TMOS && sh tools/tm535/build.sh"
+wsl -d Tmapp_test -u root -- python3 /mnt/c/Users/murat/Projects/M535_TMOS/tools/repack_v3.py 1.0.26
+```
+- Çıktı: `Firmwares/M535v1.0.26_usr.upgrade` (`SquashFS XZ 256K`, `1024 B` hizalı + `61 B` ASCII trailer, maks `7.995.392 B`).
+- **C hex kaçış uyarısı kuralı:** UTF-8 `\x..` ardından `0-9, a-f, A-F` harfi geliyorsa C dizesini böl: `"\xC4\xB0" "F"`. Derlemede **0 uyarı** hedeflenir.
+
+---
+
+## 6. Cihaza Yükleme (ADB Flash) ve Doğrulama
+
+### 6.1 ADB Üzerinden `/dev/mtd4` Canlı Flashlama
+```powershell
+$adb = "C:\Users\murat\SW\platform-tools\adb.exe"
+& $adb push "C:\Users\murat\Projects\M535_TMOS\scratchpad\mtd_flash" /tmp/mtd_flash
+& $adb push "C:\Users\murat\Projects\M535_TMOS\Firmwares\M535v1.0.26_usr.upgrade" /tmp/usr.sqfs
+& $adb shell "chmod +x /tmp/mtd_flash && /tmp/mtd_flash /tmp/usr.sqfs /dev/mtd4 && reboot"
+```
+> **Not:** Stok `/bin/upgrade` aracı `mtd4`'te yazma hatası verebildiğinden kalıcı yazma için her zaman `mtd_flash` (veya TMOS içindeki Wi-Fi/SD OTA `wota_flash_mtd4` fonksiyonu) kullanılır.
+
+### 6.2 Açılış Doğrulama
+```powershell
+$adb = "C:\Users\murat\SW\platform-tools\adb.exe"
+& $adb wait-for-device
+& $adb shell "mount | grep extend; ps | grep -E 'application|mpp_app|gocsdk'; cat /mnt/UDISK/tm_cfg"
+```
+Beklenen: `/dev/by-name/extend on /usr type squashfs`, `application`, `mpp_app`, `gocsdk` süreçlerinin hepsi ayakta.
+
+---
+
+## 7. Wi-Fi OTA Yayın Süreci (`trtripmate-lgtm/OTA`)
+
+Cihazdaki `tm_wota.inc`, `https://raw.githubusercontent.com/trtripmate-lgtm/OTA/main/m535/latest.json` dosyasını okur. Yeni bir sürümü Wi-Fi OTA'ya açmak için:
+
+1. `trtripmate-lgtm/OTA` deposunda yeni bir GitHub Release oluştur (etiket örn. `M535v1.0.26`) ve `Firmwares/M535v1.0.26_usr.upgrade` dosyasını asset olarak yükle.
+2. `m535/latest.json` dosyasını güncelle:
+```json
+{
+  "version": "1.0.26",
+  "version_code": 100026,
+  "url": "https://github.com/trtripmate-lgtm/OTA/releases/download/M535v1.0.26/M535v1.0.26_usr.upgrade",
+  "sha256": "<SHA256_UPPERCASE>",
+  "size": 5853245,
+  "notes": "Kisa surum notu"
+}
+```
+3. Cihazda **Ayarlar → Sistem → Yazılım Güncelleme → WI-FI OTA** yolundan Wi-Fi'ye bağlanılıp indir/kur seçildiğinde `wota_flash_mtd4()` `/tmp/ota_usr.upgrade` dosyasını SHA256 + boyut kontrolünden geçirip `/dev/mtd4`'e yazar ve yeniden başlatır.
+
+---
+
+## 8. SD Kart Biçimlendirme (`SUB_SDFMT`)
+
+- Stok `mpp_app` gibi `/usr/sbin/newfs_msdos -F 32 -n 2 -O allwinner -L TRIPMATE <dev>` kullanılır (BusyBox `mkfs.vfat` FAT32 için güvenilmezdir).
+- Adımlar: `umount / -f / -l` → 4 MB sıfırlama (`dd conv=fsync`) → `newfs_msdos -F 32` → `BLKFLSBUF` (`0x1261`) → `mount -t vfat` → `/mnt/extsd` boş dizin (`leftover == 0`) ve yazma (`.tm_fmt_ok`) doğrulaması. Hata ayıklama günlüğü: `/tmp/sdfmt.log`.
+
+---
+
+## 9. Bilinen Açık Konular / Sonraki Adımlar
+
+1. **Rootfs1 (`/dev/mtd3`) temizliği:** `tools/repack_rootfs.py` ile üretilen `Firmwares/M535_rootfs_clean.sqfs` (`3.862.528 B`) hazır; kullanıcı onayıyla `/dev/mtd3`'e yazıldığında 11 kullanılmayan kamera sürücüsü, `S50telnet` ve boot upgrade kontrolü kalkarak açılış daha da hızlanacak (~5.5 sn → ~3–4 sn).
+2. **BLE TPMS entegrasyonu:** UI tarafı (`g_tpms_enabled`, `SUB_TPMS`, ana ekran kartları, TM Kokpit TPMS satırı) hazır; `mpp_app` BLE TPMS verisini (`mpp_msg_get_tire_pressure_data`) okuyan köprü eklenecek.
+3. **Wi-Fi OTA sürüm eşitleme:** `trtripmate-lgtm/OTA` şu an `M535v1.0.11` sürümünde; son kararlı sürüm (örn. `v1.0.26`) hazır olduğunda OTA deposuna yayınlanabilir.
+4. **Android Auto saha testi:** `M_RIDEPLAY` 2 sn basılı tutma (`cmd:50 value:4`) eklendi, gerçek Android telefonla tam yansıtma testi yapılacak.

@@ -1483,7 +1483,7 @@ static void draw_sub(void)
                 int pnx = sx + (g_notch_cx * sw) / CW - pnw / 2;
                 if (pnx < sx + 48) pnx = sx + 48;
                 if (pnx + pnw > sx + sw - 12) pnx = sx + sw - 12 - pnw;
-                rrect(pnx, sy, pnw, 30, 10, 0xFF07090Cu, 0xFF07090Cu, T.accent, 2);
+                rrect(pnx, sy, pnw, 36, 12, 0xFF07090Cu, 0xFF07090Cu, T.accent, 2);
                 if (g_cockpit_mola && show_tpms_opt && g_cockpit_tpms) {
                     snprintf(b, sizeof b, "%d dk | -- bar", BREAK_MINS[g_break_idx] > 0 ? g_break_rem_min : 0);
                 } else if (g_cockpit_mola) {
@@ -1492,7 +1492,7 @@ static void draw_sub(void)
                 } else {
                     snprintf(b, sizeof b, "-- bar");
                 }
-                ftext_c(&F_B14, pnx + pnw / 2, sy + 8, b, 0xFFFFFFFFu);
+                ftext_c(&F_B18, pnx + pnw / 2, sy + 9, b, 0xFFFFFFFFu);
             } else {
                 ftext_c(&F_B18, sx + sw / 2 + 16, sy + sh / 2 - 9, "\xC3\x87" "entik Gizli (Tam Ekran)", T.mute);
             }
@@ -1651,9 +1651,9 @@ static void draw_break_modal(void)
     ftext_c(&F_B24, BRK_RESET[0] + BRK_RESET[2] / 2, BRK_RESET[1] + 14, "SIFIRLA", T.fg);
 }
 
-#define NOTCH_W  ((g_cockpit_mola && g_tpms_enabled && g_cockpit_tpms) ? 244 : 144)
-#define NOTCH_H  42
-#define NOTCH_FR 12
+#define NOTCH_W  ((g_cockpit_mola && g_tpms_enabled && g_cockpit_tpms) ? 316 : 192)
+#define NOTCH_H  56
+#define NOTCH_FR 16
 #define NOTCH_X  (g_notch_cx - NOTCH_W / 2)
 
 static int notch_clamp(int cx)
@@ -1674,7 +1674,7 @@ static void draw_carplay_notch(void)
         int nx = g_notch_cx - nw / 2, xx, yy, side;
         if (nx < NOTCH_FR) nx = NOTCH_FR;
         if (nx + nw > CW - NOTCH_FR) nx = CW - NOTCH_FR - nw;
-        rrect(nx, -24, nw, NOTCH_H + 24, 18, BG, BG, 0, 0);
+        rrect(nx, -24, nw, NOTCH_H + 24, 22, BG, BG, 0, 0);
         /* ust koselerde ters kavisler */
         for (side = 0; side < 2; side++) {
             int cx = side ? (nx + nw + NOTCH_FR) : (nx - NOTCH_FR);
@@ -1692,28 +1692,29 @@ static void draw_carplay_notch(void)
             }
         }
         /* tutamak cizgisi */
-        rrect(nx + nw / 2 - 18, NOTCH_H - 6, 36, 3, 1, g_nd_drag ? T.accent : 0xFF3A424Du, g_nd_drag ? T.accent : 0xFF3A424Du, 0, 0);
+        rrect(nx + nw / 2 - 24, NOTCH_H - 7, 48, 4, 2, g_nd_drag ? T.accent : 0xFF3A424Du, g_nd_drag ? T.accent : 0xFF3A424Du, 0, 0);
         if (g_cockpit_mola && show_tpms) {
             char b[16];
             if (BREAK_MINS[g_break_idx] > 0) snprintf(b, sizeof b, "%d dk", g_break_rem_min);
             else snprintf(b, sizeof b, "-- dk");
-            icon(&IC_mola_30, nx + 14, 4, g_break_due ? T.red : T.accent);
-            ftext(&F_B22, nx + 48, 8, b, g_break_due ? T.red : 0xFFFFFFFFu);
-            icon(&IC_lastik_36, nx + 126, 2, T.accent);
-            ftext(&F_B22, nx + 166, 8, "-- bar", 0xFFFFFFFFu);
+            icon(&IC_mola_30, nx + 18, 10, g_break_due ? T.red : T.accent);
+            ftext(&F_B28, nx + 56, 11, b, g_break_due ? T.red : 0xFFFFFFFFu);
+            icon(&IC_lastik_36, nx + 164, 7, T.accent);
+            ftext(&F_B28, nx + 206, 11, "-- bar", 0xFFFFFFFFu);
         } else if (g_cockpit_mola) {
             char b[16];
             if (BREAK_MINS[g_break_idx] > 0) snprintf(b, sizeof b, "%d dk", g_break_rem_min);
             else snprintf(b, sizeof b, "-- dk");
             uint32_t mc = g_break_due ? T.red : 0xFFFFFFFFu;
-            int tw = 30 + 8 + ftext_w(&F_B22, b);
+            int tw = 30 + 10 + ftext_w(&F_B28, b);
             int sx = nx + nw / 2 - tw / 2;
-            icon(&IC_mola_30, sx, 4, g_break_due ? T.red : T.accent);
-            ftext(&F_B22, sx + 38, 8, b, mc);
+            icon(&IC_mola_30, sx, 10, g_break_due ? T.red : T.accent);
+            ftext(&F_B28, sx + 40, 11, b, mc);
         } else {
-            int sx = nx + nw / 2 - 54;
-            icon(&IC_lastik_36, sx, 2, T.accent);
-            ftext(&F_B22, sx + 40, 8, "-- bar", 0xFFFFFFFFu);
+            int tw = 36 + 10 + ftext_w(&F_B28, "-- bar");
+            int sx = nx + nw / 2 - tw / 2;
+            icon(&IC_lastik_36, sx, 7, T.accent);
+            ftext(&F_B28, sx + 46, 11, "-- bar", 0xFFFFFFFFu);
         }
     }
 }
