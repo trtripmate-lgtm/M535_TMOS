@@ -1,0 +1,1503 @@
+/* ==========================================================================
+ * tm_ui.inc — M535 TMOS Arayüzü (M669_new Hibrit/Kokpit dili, 854x480)
+ * GPS ve Kamera YOK; Ride Play, Mola Hatırlatıcısı, TPMS (hazır), Gece Modu,
+ * Yüzen Kısayol, TM Kokpit (yalnız mola süresi), Tema Seçimi + Renk/Görünüm,
+ * Ayarlar (EKRAN / SÜRÜŞ / SİSTEM) ve M669 alt sayfa düzeni.
+ * ========================================================================== */
+
+#include "tm_lang.h"
+#include <math.h>
+
+enum {
+    M_SPLASH = 0, M_MENU = 1, M_CARPLAY = 2, M_SETTINGS = 3,
+    M_BRIGHT = 4, M_BREAK_MODAL = 5, M_SUB = 6
+};
+
+enum {
+    SUB_NONE = 0,
+    SUB_DASHSEL,    /* Ekran > Tema Secimi (gosterge secimi + onizleme) */
+    SUB_THEME,      /* Ekran > Renk ve Gorunum (12 renk + 3 gorunum + Kaydet) */
+    SUB_NIGHT,      /* Ekran > Gece Modu (baslangic/bitis saati + gece parlakligi) */
+    SUB_SHORTCUT,   /* Ekran > Kisayol Tusu (CarPlay uzerinde yuzen buton) */
+    SUB_COCKPIT,    /* Ekran > TM Kokpit (yalniz mola suresi centigi) */
+    SUB_FOCUS,      /* Ekran > Odaklanma Modu (ekran isigini kapatma) */
+    SUB_BREAK,      /* Surus > Mola Hatirlatici */
+    SUB_TPMS,       /* Surus > Lastik Basinci */
+    SUB_LANG,       /* Sistem > Dil */
+    SUB_INFO,       /* Sistem > Sistem Bilgisi */
+    SUB_UPDATE,     /* Sistem > Yazilim Guncelleme */
+    SUB_SDFMT,      /* Sistem > SD Bicimlendir */
+    SUB_RESET       /* Sistem > Fabrika Ayarlari */
+};
+
+typedef struct {
+    uint32_t bg, surface, surface2, fg, mute, line, track, chip;
+    uint32_t accent, accent_text, on_accent, good, red;
+    int night;
+} tm_theme_t;
+
+static tm_theme_t T;
+#define TM_THEME_COLORS 12
+static const char * const THEME_NAMES[TM_THEME_COLORS] = {
+    "Turuncu", "Cyan", "K\xC4\xB1rm\xC4\xB1z\xC4\xB1", "Pembe", "Mor", "Ye\xC5\x9Fil",
+    "Sar\xC4\xB1", "Mavi", "Turkuaz", "Lime", "Silver", "Bak\xC4\xB1r"
+};
+static const uint32_t THEME_SWATCH[TM_THEME_COLORS] = {
+    0xFFFF8A00u, 0xFF22D3EEu, 0xFFFF3B30u, 0xFFFF4FA3u, 0xFFA855F7u, 0xFF22FF7Au,
+    0xFFFFD60Au, 0xFF3D8BFFu, 0xFF14D6B4u, 0xFFB6F23Cu, 0xFFC9D2DEu, 0xFFD98A55u
+};
+static const char * const MODE_NAMES[3] = { "Otomatik", "Hep Gece", "Hep G\xC3\xBCnd\xC3\xBCz" };
+static const char * const DASH_NAMES[3] = { "Hibrit", "Klasik", "Sport HUD" };
+static const char * const DASH_DESC[3]  = {
+    "Mola kart\xC4\xB1, Ride Play ve TPMS",
+    "\xC4\xB0kili dengeli TMOS kartlar\xC4\xB1",
+    "Tam geni\xC5\x9Flik s\xC3\xBCr\xC3\xBC\xC5\x9F bar\xC4\xB1"
+};
+static const int BREAK_MINS[6] = { 0, 30, 45, 60, 90, 120 };
+
+/* Kalici ayarlar (/mnt/UDISK/tm_cfg) */
+static int g_dash         = 0;    /* 0:Hibrit, 1:Klasik, 2:Sport HUD */
+static int g_theme_color  = 0;    /* 0..11 */
+static int g_theme_mode   = 0;    /* 0:Otomatik, 1:Hep Gece, 2:Hep Gunduz */
+static int g_bri          = 80;   /* 10..100 */
+static int g_night_start  = 20 * 60; /* dakika */
+static int g_night_end    = 7 * 60;
+static int g_night_bri    = 40;   /* 10..100 */
+static int g_float_btn    = 1;    /* CarPlay ustunde yuzen kisayol tusu */
+static int g_cockpit_mola = 1;    /* TM Kokpit: yalniz mola suresi centigi */
+static int g_notch_cx     = CW / 2; /* TM Kokpit centik X merkezi */
+static int g_break_idx    = 3;    /* 60 dk */
+static int g_lang         = 0;    /* 0:TR, 1..9:en..ru, 10..11:zh/ja->en */
+static int g_auto_cp      = 1;    /* telefon baglaninca otomatik CarPlay */
+
+static const char * const LANG_NAMES[12] = {
+    "T\xC3\xBCrk\xC3\xA7" "e", "English", "Deutsch", "Fran\xC3\xA7" "ais",
+    "Italiano", "Espa\xC3\xB1ol", "Portugu\xC3\xAAs", "Nederlands",
+    "Polski", "\xD0\xA0\xD1\x83\xD1\x81\xD1\x81\xD0\xBA\xD0\xB8\xD0\xB9",
+    "Chinese (EN)", "Japanese (EN)"
+};
+
+static uint32_t tm_fnv(const char *s)
+{
+    uint32_t h = 0x811C9DC5u;
+    while (*s) { h ^= (uint8_t)*s++; h *= 0x01000193u; }
+    return h;
+}
+
+static const char *TR(const char *s)
+{
+    if (!g_lang || !s || !*s) return s;
+    int ti = (g_lang >= 1 && g_lang <= 9) ? (g_lang - 1) : 0;
+    const tm_tr_t *t = TM_LANG_TAB[ti];
+    uint32_t h = tm_fnv(s);
+    int lo = 0, hi = TM_LANG_N - 1;
+    while (lo <= hi) {
+        int m = (lo + hi) / 2;
+        if (t[m].h == h) return t[m].s;
+        if (t[m].h < h) lo = m + 1; else hi = m - 1;
+    }
+    return s;
+}
+
+/* Calisma zamani durumu */
+static int g_set_tab      = 0;    /* 0:EKRAN, 1:SURUS, 2:SISTEM */
+static int g_sub          = SUB_NONE;
+static int g_dashsel      = 0;
+static int g_ds_flow      = 0;
+static int g_night_cur    = -1;
+static int clock_min      = -1;
+static int auto_armed     = 1;
+static long g_break_target_ms = 0;
+static int  g_break_due       = 0;
+static int  g_break_rem_min   = 60;
+static char g_toast[64];
+static long g_toast_until = 0;
+
+/* 1 Hz Canli Sistem Izleme (CPU / RAM / Sicaklik / Uptime) */
+static int g_sm_on = 0;
+static int g_sm_cpu = 0, g_sm_temp = -1, g_sm_ram_u = 0, g_sm_ram_t = 0, g_sm_ram_pct = 0;
+static int g_sm_hist[30], g_sm_rhist[30], g_sm_thist[30];
+static unsigned long long g_sm_lwork = 0, g_sm_ltot = 0;
+
+static void sysmon_push_hist(int *hist, int val)
+{
+    if (val < 0) val = 0;
+    if (val > 100) val = 100;
+    memmove(&hist[0], &hist[1], 29 * sizeof(int));
+    hist[29] = val;
+}
+
+static void sysmon_poll(void)
+{
+    FILE *f;
+    /* 1. CPU (/proc/stat) */
+    f = fopen("/proc/stat", "re");
+    if (f) {
+        unsigned long long u = 0, n = 0, s = 0, id = 0, io = 0, ir = 0, si = 0;
+        if (fscanf(f, "cpu %llu %llu %llu %llu %llu %llu %llu", &u, &n, &s, &id, &io, &ir, &si) >= 4) {
+            unsigned long long tot = u + n + s + id + io + ir + si;
+            unsigned long long wrk = u + n + s + ir + si;
+            if (g_sm_ltot > 0 && tot > g_sm_ltot) {
+                int pct = (int)((wrk - g_sm_lwork) * 100ULL / (tot - g_sm_ltot));
+                if (pct < 0) pct = 0;
+                if (pct > 100) pct = 100;
+                g_sm_cpu = pct;
+                sysmon_push_hist(g_sm_hist, pct);
+            }
+            g_sm_ltot = tot; g_sm_lwork = wrk;
+        }
+        fclose(f);
+    }
+    /* 2. RAM (/proc/meminfo) */
+    f = fopen("/proc/meminfo", "re");
+    if (f) {
+        char k[64]; long v = 0, tot = 0, avail = -1, mfree = 0, buf = 0, cac = 0;
+        while (fscanf(f, "%63s %ld %*s", k, &v) >= 2) {
+            if (strcmp(k, "MemTotal:") == 0) tot = v;
+            else if (strcmp(k, "MemAvailable:") == 0) avail = v;
+            else if (strcmp(k, "MemFree:") == 0) mfree = v;
+            else if (strcmp(k, "Buffers:") == 0) buf = v;
+            else if (strcmp(k, "Cached:") == 0) cac = v;
+        }
+        fclose(f);
+        if (avail < 0) avail = mfree + buf + cac;
+        if (tot > 0) {
+            long used = tot - avail;
+            if (used < 0) used = 0;
+            g_sm_ram_t = (int)(tot / 1024);
+            g_sm_ram_u = (int)(used / 1024);
+            g_sm_ram_pct = (int)(used * 100 / tot);
+            sysmon_push_hist(g_sm_rhist, g_sm_ram_pct);
+        }
+    }
+    /* 3. Sicaklik (/sys/class/thermal/thermal_zone0/temp) */
+    f = fopen("/sys/class/thermal/thermal_zone0/temp", "re");
+    if (f) {
+        long tv = 0;
+        if (fscanf(f, "%ld", &tv) == 1) {
+            g_sm_temp = (tv > 1000) ? (int)(tv / 1000) : (int)tv;
+            sysmon_push_hist(g_sm_thist, (g_sm_temp - 30) * 100 / 60);
+        }
+        fclose(f);
+    }
+}
+
+/* Ana ekran alt dock butonlari (5 adet) + ust rozet/mola + orta aksiyon */
+enum { H_ACT, H_BADGE, H_MOLA, H_BRI, H_MODE, H_FOCUS, H_CP, H_SET, H_N };
+static int HR[H_N][4];
+static int press = -1;
+static long g_press_ms = 0;
+static int g_focus_enabled = 1, g_focus_mode = 0, g_focus_wake = 0, g_focus_hold_fired = 0, g_focus_prev_bl = 178;
+static long g_focus_enter_ms = 0;
+static int g_tpms_enabled = 0, g_cockpit_tpms = 0;
+
+#define EXB_X (CW - 114)
+#define EXB_Y 10
+#define EXB_W 100
+#define EXB_H 46
+
+static void show_toast(const char *fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(g_toast, sizeof g_toast, fmt, ap);
+    va_end(ap);
+    g_toast_until = now_ms() + 2000;
+    dirty = 1;
+}
+
+static void theme_build(int color, int night)
+{
+    tm_theme_t t;
+    memset(&t, 0, sizeof t);
+    t.night = night;
+    if (night) {
+        t.bg = 0xFF05070Au; t.surface = 0xFF10141Au; t.surface2 = 0xFF181D25u; t.fg = 0xFFFFFFFFu;
+        t.mute = 0xFF9AA4B2u; t.line = 0xFF323B49u; t.track = 0xFF232A35u;
+        t.good = 0xFF34C759u; t.red = 0xFFFF453Au;
+        switch (color) {
+        default:
+        case 0:  t.accent = 0xFFFF8C00u; t.accent_text = 0xFFFFA238u; t.on_accent = 0xFF0A0A0Au; t.chip = 0xFF2A1C0Au; break;
+        case 1:  t.accent = 0xFF00D7FFu; t.accent_text = 0xFF3FE0FFu; t.on_accent = 0xFF00141Au; t.chip = 0xFF06272Fu; break;
+        case 2:  t.accent = 0xFFFF4D4Du; t.accent_text = 0xFFFF7A7Au; t.on_accent = 0xFF0A0A0Au; t.chip = 0xFF2E0E0Eu; break;
+        case 3:  t.accent = 0xFFFF4FA3u; t.accent_text = 0xFFFF7DBBu; t.on_accent = 0xFF0A0A0Au; t.chip = 0xFF2E0C1Eu; break;
+        case 4:  t.accent = 0xFFB072FFu; t.accent_text = 0xFFC69BFFu; t.on_accent = 0xFF0A0A0Au; t.chip = 0xFF1E1233u; break;
+        case 5:  t.accent = 0xFF22FF7Au; t.accent_text = 0xFF5CFF9Cu; t.on_accent = 0xFF03140Au; t.chip = 0xFF0A2B16u; break;
+        case 6:  t.accent = 0xFFFFD60Au; t.accent_text = 0xFFFFE04Du; t.on_accent = 0xFF0A0A0Au; t.chip = 0xFF2A2404u; break;
+        case 7:  t.accent = 0xFF3D8BFFu; t.accent_text = 0xFF7AB0FFu; t.on_accent = 0xFF04101Fu; t.chip = 0xFF0C1C36u; break;
+        case 8:  t.accent = 0xFF14D6B4u; t.accent_text = 0xFF4DE6CBu; t.on_accent = 0xFF03140Fu; t.chip = 0xFF062B24u; break;
+        case 9:  t.accent = 0xFFB6F23Cu; t.accent_text = 0xFFCBF76Eu; t.on_accent = 0xFF0C1402u; t.chip = 0xFF1B2606u; break;
+        case 10: t.accent = 0xFFB4BCC8u; t.accent_text = 0xFFF1F3F6u; t.on_accent = 0xFF0A0D12u; t.chip = 0xFF262C36u; break;
+        case 11: t.accent = 0xFFD98A55u; t.accent_text = 0xFFE9A678u; t.on_accent = 0xFF0A0A0Au; t.chip = 0xFF2B1A0Fu; break;
+        }
+    } else {
+        t.bg = 0xFFC3C9D1u; t.surface = 0xFFEEF1F4u; t.surface2 = 0xFFE1E5EAu; t.fg = 0xFF07090Cu;
+        t.mute = 0xFF3B4451u; t.line = 0xFF8E98A6u; t.track = 0xFFC2C9D2u;
+        t.good = 0xFF178A3Au; t.red = 0xFFD42F24u;
+        switch (color) {
+        default:
+        case 0:  t.accent = 0xFFE57A00u; t.accent_text = 0xFFA35400u; t.on_accent = 0xFF07090Cu; t.chip = 0xFFFFEBD2u; break;
+        case 1:  t.accent = 0xFF00809Du; t.accent_text = 0xFF006A82u; t.on_accent = 0xFFFFFFFFu; t.chip = 0xFFD5F1F7u; break;
+        case 2:  t.accent = 0xFFD32F2Fu; t.accent_text = 0xFFB71C1Cu; t.on_accent = 0xFFFFFFFFu; t.chip = 0xFFFDE2E2u; break;
+        case 3:  t.accent = 0xFFD81B78u; t.accent_text = 0xFFAD1457u; t.on_accent = 0xFFFFFFFFu; t.chip = 0xFFFCE1EFu; break;
+        case 4:  t.accent = 0xFF7B3FE4u; t.accent_text = 0xFF5E2CB8u; t.on_accent = 0xFFFFFFFFu; t.chip = 0xFFECE2FBu; break;
+        case 5:  t.accent = 0xFF22B455u; t.accent_text = 0xFF15803Du; t.on_accent = 0xFFFFFFFFu; t.chip = 0xFFD8F7E2u; break;
+        case 6:  t.accent = 0xFFC79A00u; t.accent_text = 0xFF7A5C00u; t.on_accent = 0xFF07090Cu; t.chip = 0xFFFFF1BFu; break;
+        case 7:  t.accent = 0xFF1F66D6u; t.accent_text = 0xFF1450A8u; t.on_accent = 0xFFFFFFFFu; t.chip = 0xFFD8E6FCu; break;
+        case 8:  t.accent = 0xFF0B9C84u; t.accent_text = 0xFF077563u; t.on_accent = 0xFFFFFFFFu; t.chip = 0xFFD3F4EDu; break;
+        case 9:  t.accent = 0xFF6FA80Eu; t.accent_text = 0xFF4A7A06u; t.on_accent = 0xFF07090Cu; t.chip = 0xFFE5F4C4u; break;
+        case 10: t.accent = 0xFF3A414Cu; t.accent_text = 0xFF0B0D10u; t.on_accent = 0xFFFFFFFFu; t.chip = 0xFFD9DEE4u; break;
+        case 11: t.accent = 0xFFA8571Eu; t.accent_text = 0xFF84400Fu; t.on_accent = 0xFFFFFFFFu; t.chip = 0xFFF6E1D2u; break;
+        }
+    }
+    T = t;
+}
+
+static int night_window_now(void)
+{
+    time_t now = time(NULL);
+    struct tm *lt = localtime(&now);
+    int m = lt ? lt->tm_hour * 60 + lt->tm_min : 12 * 60;
+    if (g_night_start == g_night_end) return 0;
+    if (g_night_start > g_night_end) return (m >= g_night_start || m < g_night_end);
+    return (m >= g_night_start && m < g_night_end);
+}
+
+static int night_now(void)
+{
+    if (g_theme_mode == 1) return 1;
+    if (g_theme_mode == 2) return 0;
+    return night_window_now();
+}
+
+static void cfg_defaults(void)
+{
+    g_dash = 0; g_theme_color = 0; g_theme_mode = 0; g_bri = 80;
+    g_night_start = 20 * 60; g_night_end = 7 * 60; g_night_bri = 40;
+    g_float_btn = 1; g_cockpit_mola = 1; g_focus_enabled = 1;
+    g_tpms_enabled = 0; g_cockpit_tpms = 0;
+    g_notch_cx = CW / 2; g_break_idx = 3; g_lang = 0; g_auto_cp = 1;
+}
+
+static void cfg_load(void)
+{
+    FILE *f = fopen("/mnt/UDISK/tm_cfg", "re");
+    if (!f) f = fopen("/tmp/tm_cfg", "re");
+    if (f) {
+        int d = 0, c = 0, m = 0, b = 80, ns = 1200, ne = 420, nb = 40, fb = 1, cm = 1, br = 3, lg2 = 0, ac = 1, nx = CW / 2, fe = 1, te = 0, ct = 0;
+        int n = fscanf(f, "TM535_V2 %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d",
+                       &d, &c, &m, &b, &ns, &ne, &nb, &fb, &cm, &br, &lg2, &ac, &nx, &fe, &te, &ct);
+        if (n >= 13) {
+            if (d >= 0 && d < 3) g_dash = d;
+            if (c >= 0 && c < TM_THEME_COLORS) g_theme_color = c;
+            if (m >= 0 && m <= 2) g_theme_mode = m;
+            if (b >= 10 && b <= 100) g_bri = b;
+            if (ns >= 0 && ns < 1440) g_night_start = (ns / 10) * 10;
+            if (ne >= 0 && ne < 1440) g_night_end = (ne / 10) * 10;
+            if (nb >= 10 && nb <= 100) g_night_bri = nb;
+            g_float_btn = fb ? 1 : 0;
+            g_cockpit_mola = cm ? 1 : 0;
+            if (br >= 0 && br < 6) g_break_idx = br;
+            if (lg2 >= 0 && lg2 < 12) g_lang = lg2;
+            g_auto_cp = ac ? 1 : 0;
+            if (nx >= 84 && nx <= CW - 84) g_notch_cx = nx;
+            if (n >= 14) g_focus_enabled = fe ? 1 : 0;
+            if (n >= 15) g_tpms_enabled = te ? 1 : 0;
+            if (n >= 16) g_cockpit_tpms = ct ? 1 : 0;
+        }
+        fclose(f);
+    }
+}
+
+static void cfg_save(void)
+{
+    FILE *f = fopen("/mnt/UDISK/tm_cfg", "we");
+    if (!f) f = fopen("/tmp/tm_cfg", "we");
+    if (f) {
+        fprintf(f, "TM535_V2 %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\n",
+                g_dash, g_theme_color, g_theme_mode, g_bri,
+                g_night_start, g_night_end, g_night_bri,
+                g_float_btn, g_cockpit_mola, g_break_idx, g_lang, g_auto_cp, g_notch_cx, g_focus_enabled,
+                g_tpms_enabled, g_cockpit_tpms);
+        fflush(f);
+        fsync(fileno(f));
+        fclose(f);
+    }
+}
+
+static void apply_bri(int v)
+{
+    char b[48];
+    if (v < 10) v = 10;
+    if (v > 100) v = 100;
+    g_bri = v;
+    if (engine_ok && !g_focus_mode) {
+        snprintf(b, sizeof b, "{\"cmd\":64,\"ret\":1,\"value\":%d}", g_bri);
+        ucmd(b, 0, NULL, 0);
+    }
+    cfg_save();
+    dirty = 1;
+}
+
+static void focus_mode_set(int on)
+{
+    int dfd;
+    unsigned long args[4] = { 0, 0, 0, 0 };
+    g_focus_mode = on ? 1 : 0;
+    if (g_focus_mode) g_focus_enter_ms = now_ms();
+    dfd = open("/dev/disp", O_RDWR);
+    if (dfd >= 0) {
+        if (g_focus_mode) {
+            int cur = ioctl(dfd, 0x103u, args);
+            if (cur > 0) g_focus_prev_bl = cur;
+            args[1] = 0;
+            ioctl(dfd, 0x102u, args);
+        } else {
+            args[1] = (unsigned long)(g_focus_prev_bl > 0 ? g_focus_prev_bl : 178);
+            ioctl(dfd, 0x102u, args);
+        }
+        close(dfd);
+    }
+    L("ODAK MODU %s (bl=%d)", g_focus_mode ? "ACIK" : "KAPALI", g_focus_prev_bl);
+    if (!g_focus_mode) dirty = 1;
+}
+
+static void apply_theme(int send_motor)
+{
+    int n = night_now();
+    theme_build(g_theme_color, n);
+    if (send_motor && engine_ok && n != g_night_cur) {
+        char b[48];
+        snprintf(b, sizeof b, "{\"cmd\":153,\"ret\":1,\"value\":%d}", n ? 1 : 0);
+        ucmd(b, 0, NULL, 0);
+        if (g_theme_mode == 0) {
+            snprintf(b, sizeof b, "{\"cmd\":64,\"ret\":1,\"value\":%d}", n ? g_night_bri : g_bri);
+            ucmd(b, 0, NULL, 0);
+        }
+    }
+    g_night_cur = n;
+    dirty = 1;
+}
+
+static void break_reset(int mins)
+{
+    g_break_due = 0;
+    if (mins <= 0) {
+        g_break_target_ms = 0;
+        g_break_rem_min = 0;
+    } else {
+        g_break_target_ms = now_ms() + (long)mins * 60000L;
+        g_break_rem_min = mins;
+    }
+}
+
+static void break_poll(void)
+{
+    int mins = BREAK_MINS[g_break_idx];
+    if (mins <= 0 || g_break_target_ms <= 0) {
+        if (g_break_rem_min != 0) { g_break_rem_min = 0; dirty = 1; }
+        return;
+    }
+    long rem = g_break_target_ms - now_ms();
+    if (rem <= 0) {
+        if (!g_break_due) {
+            g_break_due = 1;
+            g_break_rem_min = 0;
+            L("MOLA ZAMANI");
+            if (mode == M_MENU || mode == M_SETTINGS || mode == M_SUB) {
+                prev_mode = mode;
+                mode = M_BREAK_MODAL;
+                dirty = 1;
+            } else {
+                show_toast("MOLA ZAMANI!");
+            }
+        }
+    } else {
+        int rmin = (int)((rem + 59999L) / 60000L);
+        if (rmin != g_break_rem_min) {
+            g_break_rem_min = rmin;
+            if (mode == M_MENU || mode == M_CARPLAY) dirty = 1;
+        }
+    }
+}
+
+/* ---------------------------------------------------------------- 3D Derinlik & Doku Ilkelleri (M669_new/tm_hybrid.inc) */
+static inline uint32_t hz_shade(uint32_t c, int d)
+{
+    int r = (int)((c >> 16) & 255) + d, g = (int)((c >> 8) & 255) + d, b = (int)(c & 255) + d;
+    if (r < 0) r = 0; else if (r > 255) r = 255;
+    if (g < 0) g = 0; else if (g > 255) g = 255;
+    if (b < 0) b = 0; else if (b > 255) b = 255;
+    return (c & 0xFF000000u) | ((uint32_t)r << 16) | ((uint32_t)g << 8) | (uint32_t)b;
+}
+
+static inline int hz_lum(uint32_t c)
+{
+    return (int)((((c >> 16) & 255) * 30 + ((c >> 8) & 255) * 59 + (c & 255) * 11) / 100);
+}
+
+static uint32_t *g_hz_bg = NULL;
+static uint32_t  g_hz_bgkey = 0;
+
+static void hz_bg(void)
+{
+    const size_t n = (size_t)CW * CH;
+    uint32_t key = (T.bg * 2654435761u) ^ (T.night ? 0x5A5A1234u : 0x1234A5A5u);
+    if (!g_hz_bg) g_hz_bg = (uint32_t *)malloc(n * 4);
+    if (g_hz_bg && g_hz_bgkey == key) { memcpy(cv, g_hz_bg, n * 4); return; }
+    const uint32_t c0 = hz_shade(T.bg, T.night ? 10 : 6), c1 = hz_shade(T.bg, T.night ? -4 : -12);
+    const int r0 = (c0 >> 16) & 255, g0 = (c0 >> 8) & 255, b0 = c0 & 255;
+    const int r1 = (c1 >> 16) & 255, g1 = (c1 >> 8) & 255, b1 = c1 & 255;
+    int x, y;
+    for (y = 0; y < CH; y++) {
+        float dy = (y - 190) / 340.0f, dy2 = dy * dy;
+        uint32_t *row = cv + (size_t)y * CW;
+        for (x = 0; x < CW; x++) {
+            float dx = (x - CW / 2) / 480.0f;
+            float t = sqrtf(dx * dx + dy2);
+            if (t > 1.0f) t = 1.0f;
+            int it = (int)(t * 255.0f);
+            row[x] = 0xFF000000u |
+                     ((uint32_t)(r0 + ((r1 - r0) * it) / 255) << 16) |
+                     ((uint32_t)(g0 + ((g1 - g0) * it) / 255) << 8) |
+                     (uint32_t)(b0 + ((b1 - b0) * it) / 255);
+        }
+    }
+    if (g_hz_bg) { memcpy(g_hz_bg, cv, n * 4); g_hz_bgkey = key; }
+}
+
+static void tm_shadow(int x, int y, int w, int h, int r)
+{
+    int L, py, px;
+    uint32_t scol = T.night ? 0xFF000000u : 0xFF1A2230u;
+    for (L = 0; L < 2; L++) {
+        int oy = T.night ? (L == 0 ? 6 : 3) : (L == 0 ? 5 : 2);
+        int a  = T.night ? (L == 0 ? 60 : 95) : (L == 0 ? 24 : 38);
+        float Y0 = (float)(y + oy), Y1 = (float)(y + oy + h);
+        for (py = y + h - r; py < (int)Y1 + 1; py++) {
+            if (py < 0 || py >= CH) continue;
+            float fy = py + 0.5f;
+            float cy = fy < Y0 + r ? Y0 + r : (fy > Y1 - r ? Y1 - r : fy);
+            float dy = fy - cy, dy2 = dy * dy;
+            float c_mid = r - fabsf(dy) + 0.5f;
+            if (c_mid > 0.0f) {
+                if (c_mid > 1.0f) c_mid = 1.0f;
+                int am = (int)(c_mid * a);
+                int xm0 = x + r < 0 ? 0 : x + r, xm1 = x + w - r > CW ? CW : x + w - r;
+                for (px = xm0; px < xm1; px++) px_blend(px, py, scol, am);
+            }
+            for (int side = 0; side < 2; side++) {
+                int sx0 = side == 0 ? x : x + w - r, sx1 = side == 0 ? x + r : x + w;
+                float cx = side == 0 ? (float)x + r : (float)(x + w) - r;
+                for (px = sx0; px < sx1; px++) {
+                    if (px < 0 || px >= CW) continue;
+                    float dx = px + 0.5f - cx;
+                    float c = r - sqrtf(dx * dx + dy2) + 0.5f;
+                    if (c <= 0.0f) continue;
+                    if (c > 1.0f) c = 1.0f;
+                    px_blend(px, py, scol, (int)(c * a));
+                }
+            }
+        }
+    }
+}
+
+static void tm_card(int x, int y, int w, int h, int r, uint32_t fill, uint32_t border, int bw)
+{
+    int bright = hz_lum(fill) > 150;
+    uint32_t ctop = hz_shade(fill, T.night ? (bright ? 26 : 15) : 9);
+    uint32_t cbot = hz_shade(fill, T.night ? (bright ? -18 : -11) : -15);
+    int j, i;
+    tm_shadow(x, y, w, h, r);
+    rrect(x, y, w, h, r, ctop, cbot, border, bw);
+    /* fircalanmis mikro-doku + ust/alt 3D pah */
+    if (h >= 24) {
+        int xa = x + bw + 2, xb = x + w - bw - 2;
+        if (xa < 0) xa = 0;
+        if (xb > CW) xb = CW;
+        for (j = bw + 2; j < h - bw - 2; j++) {
+            int yy = y + j, d = (j & 1) ? 2 : -2;
+            int x0 = xa, x1 = xb;
+            if (yy < 0 || yy >= CH) continue;
+            if (j < r) {
+                float dy = r - j - 0.5f;
+                int inset = (int)ceilf(r - sqrtf((float)r * r - dy * dy));
+                if (inset < bw + 2) inset = bw + 2;
+                x0 = x + inset; x1 = x + w - inset;
+            } else if (j >= h - r) {
+                float dy = j - (h - r) + 0.5f;
+                int inset = (int)ceilf(r - sqrtf((float)r * r - dy * dy));
+                if (inset < bw + 2) inset = bw + 2;
+                x0 = x + inset; x1 = x + w - inset;
+            }
+            if (x0 < 0) x0 = 0;
+            if (x1 > CW) x1 = CW;
+            uint32_t *row = cv + (size_t)yy * CW;
+            for (i = x0; i < x1; i++) {
+                uint32_t p = row[i];
+                int rr = (int)((p >> 16) & 255) + d, gg = (int)((p >> 8) & 255) + d, bb = (int)(p & 255) + d;
+                if (rr < 0) rr = 0; else if (rr > 255) rr = 255;
+                if (gg < 0) gg = 0; else if (gg > 255) gg = 255;
+                if (bb < 0) bb = 0; else if (bb > 255) bb = 255;
+                row[i] = 0xFF000000u | ((uint32_t)rr << 16) | ((uint32_t)gg << 8) | (uint32_t)bb;
+            }
+        }
+        {
+            int hy = y + bw + 1, by = y + h - bw - 2;
+            int ha = T.night ? (bright ? 85 : 38) : 175, ba = T.night ? 70 : 45;
+            for (i = x + r; i < x + w - r; i++) {
+                px_blend(i, hy, 0xFFFFFFFFu, ha);
+                px_blend(i, by, 0xFF000000u, ba);
+            }
+        }
+    }
+}
+
+static void hz_well(int x, int y, int w, int h, int r, uint32_t col)
+{
+    int i;
+    rrect(x, y, w, h, r, hz_shade(col, T.night ? -9 : -12), hz_shade(col, T.night ? 5 : 4), 0, 0);
+    if (h >= 12) {
+        int a = T.night ? 18 : 70;
+        for (i = x + r; i < x + w - r; i++) px_blend(i, y + h - 2, 0xFFFFFFFFu, a);
+    }
+}
+
+static void hz_disc_rad(float cx, float cy, float r, uint32_t cin, uint32_t cout)
+{
+    int x0 = (int)(cx - r - 1), x1 = (int)(cx + r + 1), y0 = (int)(cy - r - 1), y1 = (int)(cy + r + 1);
+    const float r2_out = (r + 1.0f) * (r + 1.0f), inv_r = 1.0f / (r * 1.18f), cy_l = cy - r * 0.18f;
+    const int r0 = (cin >> 16) & 255, g0 = (cin >> 8) & 255, b0 = cin & 255;
+    const int dr = ((int)((cout >> 16) & 255)) - r0, dg = ((int)((cout >> 8) & 255)) - g0, db = ((int)(cout & 255)) - b0;
+    int x, y;
+    for (y = y0; y <= y1; y++) {
+        if (y < 0 || y >= CH) continue;
+        float dyc = y + 0.5f - cy, dyc2 = dyc * dyc, dyl = y + 0.5f - cy_l, dyl2 = dyl * dyl;
+        for (x = x0; x <= x1; x++) {
+            if (x < 0 || x >= CW) continue;
+            float dx = x + 0.5f - cx, dx2 = dx * dx, d2c = dx2 + dyc2;
+            if (d2c > r2_out) continue;
+            float d = sqrtf(d2c), c = r - d + 0.5f;
+            if (c <= 0.0f) continue;
+            if (c > 1.0f) c = 1.0f;
+            float t = sqrtf(dx2 + dyl2) * inv_r; if (t > 1.0f) t = 1.0f;
+            int it = (int)(t * 256.0f);
+            uint32_t col = 0xFF000000u | ((uint32_t)(r0 + ((dr * it) >> 8)) << 16) |
+                           ((uint32_t)(g0 + ((dg * it) >> 8)) << 8) | (uint32_t)(b0 + ((db * it) >> 8));
+            px_blend(x, y, col, (int)(c * 255.0f + 0.5f));
+        }
+    }
+}
+
+static void hz_conic_ring(float cx, float cy, float ro, float ri, int night)
+{
+    static const uint32_t pn[8] = {0xFF6B7686u, 0xFFEEF2F7u, 0xFF7C8696u, 0xFF3A4250u, 0xFF9AA4B2u, 0xFFF4F7FAu, 0xFF5E6877u, 0xFF6B7686u};
+    static const uint32_t pd[8] = {0xFFA9B2BFu, 0xFFFFFFFFu, 0xFFB5BDC9u, 0xFF7E8896u, 0xFFC9D0DAu, 0xFFFFFFFFu, 0xFF9AA3B0u, 0xFFA9B2BFu};
+    const uint32_t *pal = night ? pn : pd;
+    int x0 = (int)(cx - ro - 1), x1 = (int)(cx + ro + 1), y0 = (int)(cy - ro - 1), y1 = (int)(cy + ro + 1);
+    const float ro2 = (ro + 1.0f) * (ro + 1.0f), ri2 = (ri > 1.0f) ? (ri - 1.0f) * (ri - 1.0f) : 0.0f;
+    int x, y;
+    for (y = y0; y <= y1; y++) {
+        if (y < 0 || y >= CH) continue;
+        float dy = y + 0.5f - cy, dy2 = dy * dy;
+        for (x = x0; x <= x1; x++) {
+            if (x < 0 || x >= CW) continue;
+            float dx = x + 0.5f - cx, d2 = dx * dx + dy2;
+            if (d2 > ro2 || d2 < ri2) continue;
+            float d = sqrtf(d2), c = ro - d + 0.5f;
+            if (c > 1.0f) c = 1.0f;
+            float ci = ri - d + 0.5f;
+            if (ci > 0.0f) c -= (ci > 1.0f ? 1.0f : ci);
+            if (c <= 0.0f) continue;
+            float ang = atan2f(dx, -dy) * 57.29578f + 200.0f;
+            if (ang >= 360.0f) ang -= 360.0f; else if (ang < 0.0f) ang += 360.0f;
+            float f = ang * (7.0f / 360.0f); int i0 = (int)f; float t = f - i0;
+            if (i0 > 6) { i0 = 6; t = 1.0f; }
+            uint32_t rgb = mix(pal[i0], pal[i0 + 1], (int)(t * 255.0f));
+            px_blend(x, y, rgb, (int)(c * 255.0f + 0.5f));
+        }
+    }
+}
+
+static void hz_glow(float cx, float cy, float r0, float r1, uint32_t col, int amax)
+{
+    const float r0_2 = r0 * r0, r1_2 = r1 * r1, inv_w = 1.0f / (r1 - r0);
+    int x0 = (int)(cx - r1 - 1), x1 = (int)(cx + r1 + 1), y0 = (int)(cy - r1 - 1), y1 = (int)(cy + r1 + 1), x, y;
+    for (y = y0; y <= y1; y++) {
+        if (y < 0 || y >= CH) continue;
+        float dy = y + 0.5f - cy, dy2 = dy * dy;
+        for (x = x0; x <= x1; x++) {
+            if (x < 0 || x >= CW) continue;
+            float dx = x + 0.5f - cx, d2 = dx * dx + dy2;
+            if (d2 < r0_2 || d2 > r1_2) continue;
+            float u = 1.0f - (sqrtf(d2) - r0) * inv_w;
+            int a = (int)(u * u * amax);
+            if (a > 0) px_blend(x, y, col, a);
+        }
+    }
+}
+
+/* ---------------------------------------------------------------- Ortak Bilesenler */
+static void draw_topbar(const char *title, int back_btn)
+{
+    char b[40];
+    int lw;
+    if (back_btn) {
+        rrect(24, 10, 84, 48, 14, T.surface, T.surface2, T.line, 3);
+        icon(&IC_geri_28, 24 + 28, 10 + 10, T.fg);
+        if (title) ftext_c(&F_B28, CW / 2, 16, title, T.fg);
+    } else {
+        time_t tt = time(NULL);
+        struct tm *tmv = localtime(&tt);
+        icon(&IC_sdyok_28, 24, 16, T.accent);
+        icon(&IC_wifi_28, 60, 16, engine_ok ? T.good : T.mute);
+        icon(&IC_bt_28, 96, 16, engine_ok ? T.good : T.mute);
+        snprintf(b, sizeof b, "%02d:%02d", tmv->tm_hour, tmv->tm_min);
+        clock_min = tmv->tm_hour * 60 + tmv->tm_min;
+        ftext_c(&F_S46, CW / 2, 6, b, T.fg);
+    }
+    lw = ftext_w(&F_B24, "Trip Mate");
+    ftext(&F_B24, CW - 24 - lw, 18, "Trip Mate", T.fg);
+    logo(CW - 24 - lw - 8 - UI_LOGO_W, 12);
+}
+
+static void draw_toast(void)
+{
+    if (!g_toast[0] || now_ms() > g_toast_until) return;
+    int w = ftext_w(&F_B24, g_toast) + 44;
+    if (w < 200) w = 200;
+    int x = (CW - w) / 2, y = 14;
+    rrect(x, y, w, 46, 16, T.surface, T.surface2, T.accent, 3);
+    ftext_c(&F_B24, CW / 2, y + 10, g_toast, T.accent_text);
+}
+
+static void dock_btn(int id, const ui_icon_t *ic, const char *lbl, int accent_fill)
+{
+    const int *r = HR[id];
+    int p = (press == id);
+    uint32_t fill = accent_fill ? T.accent : (p ? T.surface2 : T.surface);
+    uint32_t br   = accent_fill ? T.accent : (p ? T.accent : T.line);
+    const ui_font_t *f = (ftext_w(&F_B22, lbl) > r[2] - 28 - ic->w) ? &F_B18 : &F_B22;
+    tm_card(r[0], r[1], r[2], r[3], 18, fill, br, 3);
+    icon(ic, r[0] + 14, r[1] + (r[3] - ic->h) / 2, accent_fill ? T.on_accent : T.accent);
+    ftext(f, r[0] + 14 + ic->w + 8, r[1] + (r[3] - f->size) / 2 - 1, lbl, accent_fill ? T.on_accent : T.fg);
+}
+
+static void draw_home_dock(void)
+{
+    int dy = 396, dh = 66, gap = 10, x0 = 24;
+    int w1 = 154, w2 = 154, w3 = 138, w4 = 178, w5 = 142; /* toplam 766 + 40 = 806 */
+    HR[H_BRI][0]   = x0; HR[H_BRI][1] = dy; HR[H_BRI][2] = w1; HR[H_BRI][3] = dh;
+    HR[H_MODE][0]  = x0 + w1 + gap; HR[H_MODE][1] = dy; HR[H_MODE][2] = w2; HR[H_MODE][3] = dh;
+    HR[H_FOCUS][0] = HR[H_MODE][0] + w2 + gap; HR[H_FOCUS][1] = dy; HR[H_FOCUS][2] = w3; HR[H_FOCUS][3] = dh;
+    HR[H_CP][0]    = HR[H_FOCUS][0] + w3 + gap; HR[H_CP][1] = dy; HR[H_CP][2] = w4; HR[H_CP][3] = dh;
+    HR[H_SET][0]   = HR[H_CP][0] + w4 + gap; HR[H_SET][1] = dy; HR[H_SET][2] = w5; HR[H_SET][3] = dh;
+
+    char bri_lbl[24];
+    snprintf(bri_lbl, sizeof bri_lbl, "I\xC5\x9EIK %%%d", g_bri);
+    dock_btn(H_BRI,   &IC_gunduz_36, bri_lbl, 0);
+    dock_btn(H_MODE,  T.night ? &IC_gece_36 : &IC_gunduz_36,
+             TR(g_theme_mode == 0 ? "Otomatik" : (g_theme_mode == 1 ? "Gece" : "G\xC3\xBCnd\xC3\xBCz")), 0);
+    dock_btn(H_FOCUS, &IC_hedef_36, "ODAK", 0);
+    dock_btn(H_CP,    &IC_carplay_48, "RIDE PLAY", 1);
+    dock_btn(H_SET,   &IC_ayar_36, TR("AYARLAR"), 0);
+}
+
+static void draw_mola_val(int cx, int cy, int big)
+{
+    char b[16];
+    if (BREAK_MINS[g_break_idx] == 0) {
+        ftext_c(&F_B24, cx, cy - 10, "KAPALI", T.mute);
+    } else {
+        snprintf(b, sizeof b, "%d", g_break_rem_min);
+        const ui_font_t *nf = big ? &F_S46 : &F_S40;
+        int nw = ftext_w(nf, b), dw = ftext_w(&F_B22, "dk");
+        int sx = cx - (nw + 6 + dw) / 2;
+        ftext(nf, sx, cy - (big ? 24 : 20), b, g_break_due ? T.red : T.fg);
+        ftext(&F_B22, sx + nw + 6, cy - 2, "dk", T.mute);
+    }
+}
+
+/* ---------------------------------------------------------------- 3 Ana Ekran Temasi (g_dash) */
+static void draw_menu_hibrit(void)
+{
+    /* Sol kart: Mola | Orta hero: Ride Play halka | Sag kart: TPMS + Gorunum rozeti */
+    int cy = 224;
+    HR[H_MOLA][0] = 24;  HR[H_MOLA][1] = 84; HR[H_MOLA][2] = 236; HR[H_MOLA][3] = 286;
+    HR[H_ACT][0]  = 282; HR[H_ACT][1]  = 84; HR[H_ACT][2]  = 290; HR[H_ACT][3]  = 286;
+    HR[H_BADGE][0]= 594; HR[H_BADGE][1]= 84; HR[H_BADGE][2]= 236; HR[H_BADGE][3]= 286;
+
+    /* Sol kart: Mola Hatirlatici (3D oyuk disk + metalik halka) */
+    tm_card(24, 84, 236, 286, 22, T.surface, g_break_due ? T.red : T.line, 3);
+    ftext(&F_B18, 44, 104, "MOLA SAYACI", T.mute);
+    hz_disc_rad(142, 200, 56.0f, hz_shade(T.bg, T.night ? 10 : 4), hz_shade(T.bg, T.night ? -12 : -14));
+    hz_conic_ring(142, 200, 58.0f, 54.0f, T.night);
+    if (g_break_due) disc(142, 200, 54, T.red, 3);
+    icon(&IC_mola_30, 142 - 15, 200 - 44, g_break_due ? T.red : T.accent);
+    draw_mola_val(142, 214, 0);
+    ftext_c(&F_B18, 142, 330, g_break_due ? "MOLA ZAMANI" : "S\xC3\xBCr\xC3\xBC\xC5\x9F s\xC3\xBCresi", g_break_due ? T.red : T.mute);
+
+    /* Orta hero: Ride Play (3D kadran + vurgu pariltisi + metalik halka) */
+    tm_card(282, 84, 290, 286, 22, T.surface, T.accent, 3);
+    hz_glow(427, cy - 22, 66.0f, 82.0f, T.accent, T.night ? 55 : 35);
+    hz_disc_rad(427, cy - 22, 66.0f, hz_shade(T.chip, T.night ? 14 : 6), hz_shade(T.chip, T.night ? -10 : -12));
+    hz_conic_ring(427, cy - 22, 68.0f, 64.0f, T.night);
+    disc(427, cy - 22, 64, T.accent, 2);
+    icon(&IC_carplay_48, 427 - 24, cy - 22 - 24, T.accent);
+    ftext_c(&F_B28, 427, cy + 58, "RIDE PLAY", T.fg);
+    ftext_c(&F_B18, 427, cy + 94, engine_ok ? "CarPlay \xC2\xB7 Android Auto" : "Ba\xC5\x9Flat\xC4\xB1l\xC4\xB1yor...", T.mute);
+
+    /* Sag kart: Lastik Basinci (TPMS) */
+    tm_card(594, 84, 236, 286, 22, T.surface, T.line, 3);
+    ftext(&F_B18, 614, 104, "LAST\xC4\xB0K BASINCI", T.mute);
+    hz_well(684, 140, 56, 56, 14, T.chip);
+    icon(&IC_lastik_36, 694, 150, T.accent);
+    ftext_c(&F_S40, 712, 214, g_tpms_enabled ? "-- / --" : "Kapal\xC4\xB1", g_tpms_enabled ? T.fg : T.mute);
+    ftext_c(&F_B18, 712, 264, g_tpms_enabled ? "bar" : "", T.mute);
+    ftext_c(&F_B18, 712, 330, g_tpms_enabled ? "TPMS bekleniyor" : "S\xC3\xBCr\xC3\xBC\xC5\x9F > TPMS Kapal\xC4\xB1", T.mute);
+}
+
+static void draw_menu_klasik(void)
+{
+    /* Ikili buyuk TMOS karti: Sol = Ride Play, Sag = Mola + Lastik */
+    HR[H_ACT][0]  = 24;  HR[H_ACT][1]  = 84; HR[H_ACT][2]  = 394; HR[H_ACT][3]  = 286;
+    HR[H_MOLA][0] = 436; HR[H_MOLA][1] = 84; HR[H_MOLA][2] = 394; HR[H_MOLA][3] = 286;
+    HR[H_BADGE][0]= 0;   HR[H_BADGE][1]= 0;  HR[H_BADGE][2]= 0;   HR[H_BADGE][3]= 0;
+
+    tm_card(24, 84, 394, 286, 22, T.surface, T.accent, 3);
+    hz_well(48, 108, 72, 72, 18, T.chip);
+    icon(&IC_carplay_48, 60, 120, T.accent);
+    icon(&IC_ileri_30, 366, 126, T.mute);
+    ftext(&F_B34, 48, 256, "Ride Play", T.fg);
+    ftext(&F_B22, 48, 304, engine_ok ? "CarPlay & Android Auto" : "Ba\xC5\x9Flat\xC4\xB1l\xC4\xB1yor...", T.mute);
+
+    tm_card(436, 84, 394, 286, 22, T.surface, g_break_due ? T.red : T.line, 3);
+    hz_well(460, 108, 72, 72, 18, T.chip);
+    icon(&IC_mola_30, 481, 129, g_break_due ? T.red : T.accent);
+    ftext(&F_B18, 550, 118, "MOLA SAYACI", T.mute);
+    draw_mola_val(640, 152, 1);
+    rect(460, 226, 346, 2, T.line);
+    icon(&IC_lastik_36, 464, 258, T.accent);
+    ftext(&F_B22, 514, 252, "Lastik Bas\xC4\xB1nc\xC4\xB1", T.fg);
+    ftext(&F_B18, 514, 284, g_tpms_enabled ? "TPMS bekleniyor" : "Kapal\xC4\xB1", T.mute);
+}
+
+static void draw_menu_sport(void)
+{
+    /* Sport HUD: Ust vurgulu mola + Ride Play genis aksiyon bar + alt TPMS */
+    HR[H_MOLA][0] = 24;  HR[H_MOLA][1] = 84;  HR[H_MOLA][2] = 394; HR[H_MOLA][3] = 136;
+    HR[H_BADGE][0]= 436; HR[H_BADGE][1]= 84;  HR[H_BADGE][2]= 394; HR[H_BADGE][3]= 136;
+    HR[H_ACT][0]  = 24;  HR[H_ACT][1]  = 236; HR[H_ACT][2] = 806; HR[H_ACT][3] = 134;
+
+    tm_card(24, 84, 394, 136, 20, T.surface, g_break_due ? T.red : T.line, 3);
+    icon(&IC_mola_30, 48, 136, g_break_due ? T.red : T.accent);
+    ftext(&F_B18, 96, 114, "MOLA HATIRLATICISI", T.mute);
+    draw_mola_val(260, 158, 1);
+
+    tm_card(436, 84, 394, 136, 20, T.surface, T.line, 3);
+    icon(&IC_lastik_36, 460, 134, T.accent);
+    ftext(&F_B18, 512, 114, "LAST\xC4\xB0K BASINCI", T.mute);
+    ftext(&F_B24, 512, 150, g_tpms_enabled ? "-- / -- bar" : "Kapal\xC4\xB1", g_tpms_enabled ? T.fg : T.mute);
+
+    tm_card(24, 236, 806, 134, 22, T.surface, T.accent, 3);
+    hz_well(48, 266, 74, 74, 18, T.chip);
+    icon(&IC_carplay_48, 61, 279, T.accent);
+    ftext(&F_B34, 144, 268, "RIDE PLAY", T.fg);
+    ftext(&F_B22, 144, 314, engine_ok ? "Kablosuz Apple CarPlay / Android Auto" : "Ba\xC5\x9Flat\xC4\xB1l\xC4\xB1yor...", T.mute);
+    icon(&IC_ileri_30, 774, 288, T.accent);
+}
+
+static void draw_menu(void)
+{
+    hz_bg();
+    draw_topbar(NULL, 0);
+    if (g_dash == 1) draw_menu_klasik();
+    else if (g_dash == 2) draw_menu_sport();
+    else draw_menu_hibrit();
+    draw_home_dock();
+    draw_toast();
+}
+
+/* ---------------------------------------------------------------- Ayarlar Ana Menusu (M_SETTINGS) */
+static const int ST_BACK_R[4] = { 24, 10, 84, 48 };
+static const int ST_TAB_R[3][4] = { {24, 82, 160, 114}, {24, 210, 160, 114}, {24, 338, 160, 114} };
+static const int ST_TILE_R[6][4] = {
+    {204, 82, 198, 174}, {418, 82, 198, 174}, {632, 82, 198, 174},
+    {204, 274, 198, 174}, {418, 274, 198, 174}, {632, 274, 198, 174}
+};
+
+static void stile(int idx, const ui_icon_t *ic, const char *name, const char *val, int accent_border)
+{
+    const int *r = ST_TILE_R[idx];
+    const ui_font_t *nf = (ftext_w(&F_B22, name) > r[2] - 28) ? &F_B18 : &F_B22;
+    const ui_font_t *vf = (val && ftext_w(&F_B22, val) > r[2] - 28) ? &F_B18 : &F_B22;
+    tm_card(r[0], r[1], r[2], r[3], 18, T.surface, accent_border ? T.accent : T.line, 3);
+    hz_well(r[0] + 16, r[1] + 16, 54, 54, 14, T.chip);
+    icon(ic, r[0] + 16 + (54 - ic->w) / 2, r[1] + 16 + (54 - ic->h) / 2, T.accent);
+    icon(&IC_ileri_30, r[0] + r[2] - 34, r[1] + 28, T.mute);
+    if (val && *val) ftext(vf, r[0] + 16, r[1] + 84, val, T.accent_text);
+    ftext(nf, r[0] + 16, r[1] + r[3] - 34, name, T.fg);
+}
+
+static void draw_settings(void)
+{
+    static const char * const TABS[3] = { "EKRAN", "S\xC3\x9CR\xC3\x9C\xC5\x9E", "S\xC4\xB0STEM" };
+    char b[32];
+    int i;
+    hz_bg();
+    draw_topbar(TR("AYARLAR"), 1);
+    for (i = 0; i < 3; i++) {
+        const int *r = ST_TAB_R[i];
+        int act = (g_set_tab == i);
+        tm_card(r[0], r[1], r[2], r[3], 18, act ? T.accent : T.surface, act ? T.accent : T.line, 3);
+        ftext_c(&F_B24, r[0] + r[2] / 2, r[1] + r[3] / 2 - 12, TR(TABS[i]), act ? T.on_accent : T.fg);
+    }
+    if (g_set_tab == 0) {
+        stile(0, &IC_ekran_36, TR("Tema Se\xC3\xA7imi"), TR(DASH_NAMES[g_dash]), 1);
+        stile(1, &IC_tema_36, TR("Renk ve G\xC3\xB6r\xC3\xBCn\xC3\xBCm"), TR(THEME_NAMES[g_theme_color]), 1);
+        snprintf(b, sizeof b, "%02d:%02d-%02d:%02d", g_night_start / 60, g_night_start % 60, g_night_end / 60, g_night_end % 60);
+        stile(2, &IC_gece_36, TR("Gece Modu"), b, 0);
+        stile(3, &IC_hedef_36, TR("K\xC4\xB1sayol Tu\xC5\x9Fu"), TR(g_float_btn ? "A\xC3\xA7\xC4\xB1k" : "Kapal\xC4\xB1"), g_float_btn);
+        stile(4, &IC_mola_30, TR("TM Kokpit"), TR((g_cockpit_mola || (g_tpms_enabled && g_cockpit_tpms)) ? "A\xC3\xA7\xC4\xB1k" : "Kapal\xC4\xB1"), g_cockpit_mola || (g_tpms_enabled && g_cockpit_tpms));
+        stile(5, &IC_hedef_36, "Odaklanma Modu", TR(g_focus_enabled ? "A\xC3\xA7\xC4\xB1k" : "Kapal\xC4\xB1"), g_focus_enabled);
+    } else if (g_set_tab == 1) {
+        if (BREAK_MINS[g_break_idx] == 0) snprintf(b, sizeof b, "%s", TR("Kapal\xC4\xB1"));
+        else snprintf(b, sizeof b, "%d dk", BREAK_MINS[g_break_idx]);
+        stile(0, &IC_mola_30, TR("Mola Hat\xC4\xB1rlat\xC4\xB1" "c\xC4\xB1"), b, BREAK_MINS[g_break_idx] > 0);
+        stile(1, &IC_lastik_36, TR("Lastik Bas\xC4\xB1nc\xC4\xB1"), TR(g_tpms_enabled ? "A\xC3\xA7\xC4\xB1k" : "Kapal\xC4\xB1"), g_tpms_enabled);
+    } else {
+        stile(0, &IC_dil_36, TR("Dil"), LANG_NAMES[g_lang], 0);
+        stile(1, &IC_surum_36, TR("Sistem Bilgisi"), "M535 V3", 0);
+        stile(2, &IC_guncel_36, TR("Yaz\xC4\xB1l\xC4\xB1m G\xC3\xBCncelleme"), "SD / OTA", 0);
+        stile(3, &IC_sd_28, TR("SD Bi\xC3\xA7imlendir"), "FAT32", 0);
+        stile(4, &IC_sifirla_36, TR("Fabrika Ayarlar\xC4\xB1"), TR("S\xC4\xB1" "f\xC4\xB1rla"), 0);
+    }
+    draw_toast();
+}
+
+/* ---------------------------------------------------------------- Alt Sayfalar (M669 2-kart duzeni) */
+/* Sol aciklama karti: x=24..284 (w=260), sag icerik: x=304..830 (w=526) */
+static void draw_sub_left(const ui_icon_t *ic, const char *title, const char *d1, const char *d2, const char *cur_val, int danger)
+{
+    tm_card(24, 82, 260, 376, 20, T.surface, danger ? T.red : T.line, 3);
+    hz_well(44, 102, 68, 68, 16, T.chip);
+    icon(ic, 44 + (68 - ic->w) / 2, 102 + (68 - ic->h) / 2, danger ? T.red : T.accent);
+    ftext(&F_B24, 44, 190, title, T.fg);
+    if (d1) ftext(&F_B18, 44, 232, d1, T.mute);
+    if (d2) ftext(&F_B18, 44, 258, d2, T.mute);
+    if (cur_val) {
+        ftext(&F_B18, 44, 344, "GE\xC3\x87" "ERL\xC4\xB0", T.mute);
+        ftext(&F_B28, 44, 374, cur_val, danger ? T.red : T.accent_text);
+    }
+}
+
+static void draw_opt_card(int x, int y, int w, int h, const char *lbl, const char *sub, int sel)
+{
+    tm_card(x, y, w, h, 18, sel ? T.accent : T.surface, sel ? T.accent : T.line, 3);
+    ftext_c(&F_B24, x + w / 2, y + h / 2 - (sub ? 22 : 12), lbl, sel ? T.on_accent : T.fg);
+    if (sub) ftext_c(&F_B18, x + w / 2, y + h / 2 + 12, sub, sel ? T.on_accent : T.mute);
+    if (sel) icon(&IC_check_24, x + w - 34, y + 12, T.on_accent);
+}
+
+static void draw_sm_section(int bx, int y, int bw, const char *title, const char *val, int pct, const int *hist, uint32_t bar_col, uint32_t val_col)
+{
+    int i;
+    ftext(&F_B18, bx, y, title, T.mute);
+    ftext(&F_B22, bx + bw - ftext_w(&F_B22, val), y - 2, val, val_col);
+    rrect(bx, y + 26, bw, 8, 4, T.track, T.track, 0, 0);
+    if (g_sm_on && pct > 0) {
+        int cp = pct > 100 ? 100 : pct;
+        int fw = (bw * cp) / 100;
+        if (fw < 8) fw = 8;
+        rrect(bx, y + 26, fw, 8, 4, bar_col, hz_shade(bar_col, -16), 0, 0);
+    }
+    hz_well(bx, y + 42, bw, 54, 10, T.track);
+    if (g_sm_on) {
+        for (i = 0; i < 30; i++) {
+            int hp = hist[i];
+            int bh;
+            if (hp < 0) hp = 0;
+            if (hp > 100) hp = 100;
+            bh = (hp * 40) / 100;
+            if (bh < 3 && hp > 0) bh = 3;
+            if (bh > 0) rrect(bx + 6 + i * 16, y + 89 - bh, 11, bh, 3, bar_col, hz_shade(bar_col, -16), 0, 0);
+        }
+    }
+}
+
+static void draw_sub(void)
+{
+    char b[48];
+    int i;
+    hz_bg();
+    if (g_sub == SUB_DASHSEL) {
+        draw_topbar(TR("TEMA SE\xC3\x87\xC4\xB0M\xC4\xB0"), 1);
+        /* Sol/sag oklar ve ortada onizleme karti */
+        rrect(24, 210, 64, 96, 16, T.surface, T.surface2, T.line, 3);
+        icon(&IC_geri_28, 42, 244, T.fg);
+        rrect(766, 210, 64, 96, 16, T.surface, T.surface2, T.line, 3);
+        icon(&IC_ileri_30, 784, 243, T.fg);
+
+        rrect(108, 84, 638, 290, 22, T.surface, T.surface2, (g_dashsel == g_dash) ? T.accent : T.line, 3);
+        ftext_c(&F_B34, CW / 2, 120, DASH_NAMES[g_dashsel], T.fg);
+        ftext_c(&F_B22, CW / 2, 168, DASH_DESC[g_dashsel], T.mute);
+        /* Mini sematik onizleme */
+        if (g_dashsel == 0) {
+            rrect(154, 220, 160, 120, 14, T.surface2, T.surface2, T.line, 2);
+            ftext_c(&F_B18, 234, 270, "Mola", T.mute);
+            rrect(334, 220, 186, 120, 14, T.chip, T.chip, T.accent, 3);
+            ftext_c(&F_B22, 427, 268, "Ride Play", T.accent_text);
+            rrect(540, 220, 160, 120, 14, T.surface2, T.surface2, T.line, 2);
+            ftext_c(&F_B18, 620, 270, "TPMS", T.mute);
+        } else if (g_dashsel == 1) {
+            rrect(154, 220, 260, 120, 14, T.chip, T.chip, T.accent, 3);
+            ftext_c(&F_B22, 284, 268, "Ride Play", T.accent_text);
+            rrect(440, 220, 260, 120, 14, T.surface2, T.surface2, T.line, 2);
+            ftext_c(&F_B18, 570, 270, "Mola + TPMS", T.mute);
+        } else {
+            rrect(154, 220, 260, 52, 12, T.surface2, T.surface2, T.line, 2);
+            ftext_c(&F_B18, 284, 237, "Mola", T.mute);
+            rrect(440, 220, 260, 52, 12, T.surface2, T.surface2, T.line, 2);
+            ftext_c(&F_B18, 570, 237, "TPMS", T.mute);
+            rrect(154, 286, 546, 54, 12, T.chip, T.chip, T.accent, 3);
+            ftext_c(&F_B22, 427, 302, "Ride Play", T.accent_text);
+        }
+        rrect(590, 396, 240, 62, 18, T.accent, T.accent, T.accent, 2);
+        ftext_c(&F_B24, 710, 415, TR("\xC4\xB0LER\xC4\xB0"), T.on_accent);
+    } else if (g_sub == SUB_THEME) {
+        draw_topbar(TR("RENK VE G\xC3\x96R\xC3\x9CN\xC3\x9CM"), 1);
+        ftext(&F_B22, 24, 76, TR("Vurgu rengi"), T.mute);
+        for (i = 0; i < 12; i++) {
+            int col = i % 6, row = i / 6;
+            int x = 24 + col * 136, y = 108 + row * 82, w = 126, h = 72;
+            int sel = (g_theme_color == i);
+            rrect(x, y, w, h, 14, T.surface, T.surface2, sel ? T.fg : T.line, sel ? 3 : 2);
+            disc(x + w / 2, y + 26, 16, THEME_SWATCH[i], 0);
+            if (sel) icon(&IC_check_24, x + w / 2 - 12, y + 14, 0xFF000000u);
+            ftext_c(&F_B18, x + w / 2, y + 48, TR(THEME_NAMES[i]), T.fg);
+        }
+        ftext(&F_B22, 24, 282, TR("G\xC3\xB6r\xC3\xBCn\xC3\xBCm"), T.mute);
+        for (i = 0; i < 3; i++) {
+            int x = 24 + i * 204, y = 314, w = 192, h = 136;
+            int sel = (g_theme_mode == i);
+            rrect(x, y, w, h, 18, sel ? T.accent : T.surface, sel ? T.accent : T.surface2, sel ? T.accent : T.line, 3);
+            icon(i == 1 ? &IC_gece_36 : &IC_gunduz_36, x + w / 2 - 18, y + 24, sel ? T.on_accent : T.accent);
+            ftext_c(&F_B24, x + w / 2, y + 84, TR(MODE_NAMES[i]), sel ? T.on_accent : T.fg);
+        }
+        rrect(646, 376, 184, 74, 18, T.accent, T.accent, T.accent, 2);
+        ftext_c(&F_B24, 738, 401, TR("KAYDET"), T.on_accent);
+    } else if (g_sub == SUB_NIGHT) {
+        draw_topbar(TR("GECE MODU"), 1);
+        snprintf(b, sizeof b, "%02d:%02d - %02d:%02d", g_night_start / 60, g_night_start % 60, g_night_end / 60, g_night_end % 60);
+        draw_sub_left(&IC_gece_36, "Gece Modu", "Otomatik saat", "aral\xC4\xB1\xC4\x9F\xC4\xB1 (10 dk ad\xC4\xB1m)", b, 0);
+        /* Baslangic saati */
+        rrect(304, 82, 526, 112, 18, T.surface, T.surface2, T.line, 3);
+        ftext(&F_B22, 326, 100, "Gece Ba\xC5\x9Flang\xC4\xB1\xC3\xA7", T.mute);
+        snprintf(b, sizeof b, "%02d:%02d", g_night_start / 60, g_night_start % 60);
+        ftext(&F_S40, 326, 134, b, T.accent_text);
+        rrect(614, 108, 88, 60, 14, T.surface2, T.surface2, T.line, 3); ftext_c(&F_B28, 658, 124, "<", T.fg);
+        rrect(720, 108, 88, 60, 14, T.surface2, T.surface2, T.line, 3); ftext_c(&F_B28, 764, 124, ">", T.fg);
+        /* Bitis saati */
+        rrect(304, 214, 526, 112, 18, T.surface, T.surface2, T.line, 3);
+        ftext(&F_B22, 326, 232, "Gece Biti\xC5\x9F", T.mute);
+        snprintf(b, sizeof b, "%02d:%02d", g_night_end / 60, g_night_end % 60);
+        ftext(&F_S40, 326, 266, b, T.accent_text);
+        rrect(614, 240, 88, 60, 14, T.surface2, T.surface2, T.line, 3); ftext_c(&F_B28, 658, 256, "<", T.fg);
+        rrect(720, 240, 88, 60, 14, T.surface2, T.surface2, T.line, 3); ftext_c(&F_B28, 764, 256, ">", T.fg);
+        /* Gece parlakligi */
+        rrect(304, 346, 526, 112, 18, T.surface, T.surface2, T.line, 3);
+        ftext(&F_B22, 326, 364, "Gece Parlakl\xC4\xB1\xC4\x9F\xC4\xB1", T.mute);
+        snprintf(b, sizeof b, "%%%d", g_night_bri);
+        ftext(&F_S40, 326, 398, b, T.accent_text);
+        rrect(614, 372, 88, 60, 14, T.surface2, T.surface2, T.line, 3); ftext_c(&F_B28, 658, 388, "-", T.fg);
+        rrect(720, 372, 88, 60, 14, T.surface2, T.surface2, T.line, 3); ftext_c(&F_B28, 764, 388, "+", T.fg);
+    } else if (g_sub == SUB_SHORTCUT) {
+        draw_topbar("KISAYOL TU\xC5\x9EU", 1);
+        draw_sub_left(&IC_hedef_36, "K\xC4\xB1sayol Tu\xC5\x9Fu", "CarPlay \xC3\xBCst\xC3\xBCnde", "y\xC3\xBCzen geri/men\xC3\xBC tu\xC5\x9Fu", g_float_btn ? "A\xC3\xA7\xC4\xB1k" : "Kapal\xC4\xB1", 0);
+        draw_opt_card(304, 82, 254, 180, "A\xC3\xA7\xC4\xB1k", "Y\xC3\xBCzen buton g\xC3\xB6ster", g_float_btn == 1);
+        draw_opt_card(576, 82, 254, 180, "Kapal\xC4\xB1", "Tam ekran CarPlay", g_float_btn == 0);
+    } else if (g_sub == SUB_FOCUS) {
+        draw_topbar("ODAKLANMA MODU", 1);
+        draw_sub_left(&IC_hedef_36, "Odaklanma Modu", "Ana ekranda ODAK", "tu\xC5\x9Funa 2 sn bas\xC4\xB1l\xC4\xB1 tut", g_focus_enabled ? "A\xC3\xA7\xC4\xB1k" : "Kapal\xC4\xB1", 0);
+        draw_opt_card(304, 82, 254, 160, "A\xC3\xA7\xC4\xB1k", "2 sn bas\xC4\xB1l\xC4\xB1 tutma aktif", g_focus_enabled == 1);
+        draw_opt_card(576, 82, 254, 160, "Kapal\xC4\xB1", "Devre d\xC4\xB1\xC5\x9F\xC4\xB1", g_focus_enabled == 0);
+        tm_card(304, 266, 526, 72, 18, T.accent, T.accent, 3);
+        ftext_c(&F_B24, 567, 290, "EKRAN I\xC5\x9EI\xC4\x9EINI \xC5\x9E\xC4\xB0MD\xC4\xB0 KAPAT", T.on_accent);
+    } else if (g_sub == SUB_COCKPIT) {
+        int show_tpms_opt = g_tpms_enabled;
+        int any_on = g_cockpit_mola || (show_tpms_opt && g_cockpit_tpms);
+        draw_topbar(TR("TM KOKP\xC4\xB0T"), 1);
+        draw_sub_left(&IC_mola_30, "TM Kokpit", "CarPlay \xC3\xBCst\xC3\xBCnde", show_tpms_opt ? "Mola ve TPMS \xC3\xA7" "enti\xC4\x9Fi" : "mola s\xC3\xBCresi \xC3\xA7" "enti\xC4\x9Fi", any_on ? TR("A\xC3\xA7\xC4\xB1k") : TR("Kapal\xC4\xB1"), 0);
+        if (show_tpms_opt) {
+            draw_opt_card(304, 82, 254, 116, "Mola: A\xC3\xA7\xC4\xB1k", "Mola s\xC3\xBCresi g\xC3\xB6ster", g_cockpit_mola == 1);
+            draw_opt_card(576, 82, 254, 116, "Mola: Kapal\xC4\xB1", "Molay\xC4\xB1 gizle", g_cockpit_mola == 0);
+            draw_opt_card(304, 214, 254, 116, "TPMS: A\xC3\xA7\xC4\xB1k", "Bas\xC4\xB1nc\xC4\xB1 g\xC3\xB6ster", g_cockpit_tpms == 1);
+            draw_opt_card(576, 214, 254, 116, "TPMS: Kapal\xC4\xB1", "TPMS gizle", g_cockpit_tpms == 0);
+            rrect(304, 348, 526, 68, 16, T.surface, T.surface2, (g_notch_cx == CW / 2) ? T.line : T.accent, 3);
+            ftext_c(&F_B24, 567, 370, (g_notch_cx == CW / 2) ? "\xC3\x87" "entik Ortada" : "\xC3\x87" "ENT\xC4\xB0\xC4\x9E\xC4\xB0 ORTALA", (g_notch_cx == CW / 2) ? T.mute : T.accent_text);
+        } else {
+            draw_opt_card(304, 82, 254, 160, TR("A\xC3\xA7\xC4\xB1k"), "Mola s\xC3\xBCresini g\xC3\xB6ster", g_cockpit_mola == 1);
+            draw_opt_card(576, 82, 254, 160, TR("Kapal\xC4\xB1"), "\xC3\x87" "entik gizli", g_cockpit_mola == 0);
+            rrect(304, 266, 526, 72, 16, T.surface, T.surface2, (g_notch_cx == CW / 2) ? T.line : T.accent, 3);
+            ftext_c(&F_B24, 567, 290, (g_notch_cx == CW / 2) ? "\xC3\x87" "entik Ortada" : "\xC3\x87" "ENT\xC4\xB0\xC4\x9E\xC4\xB0 ORTALA", (g_notch_cx == CW / 2) ? T.mute : T.accent_text);
+            ftext_c(&F_B18, 567, 360, "TPMS se\xC3\xA7" "ene\xC4\x9Fi i\xC3\xA7in S\xC3\xBCr\xC3\xBC\xC5\x9F > Lastik Bas\xC4\xB1" "nc\xC4\xB1'n\xC4\xB1 a\xC3\xA7\xC4\xB1n", T.mute);
+        }
+    } else if (g_sub == SUB_BREAK) {
+        draw_topbar("MOLA HATIRLATICISI", 1);
+        if (BREAK_MINS[g_break_idx] == 0) snprintf(b, sizeof b, "Kapal\xC4\xB1");
+        else snprintf(b, sizeof b, "%d dk", BREAK_MINS[g_break_idx]);
+        draw_sub_left(&IC_mola_30, "Mola Uyar\xC4\xB1s\xC4\xB1", "Belirlenen s\xC3\xBCrede", "mola uyar\xC4\xB1s\xC4\xB1 verir", b, 0);
+        for (i = 0; i < 6; i++) {
+            int col = i % 2, row = i / 2;
+            if (BREAK_MINS[i] == 0) snprintf(b, sizeof b, "Kapal\xC4\xB1");
+            else snprintf(b, sizeof b, "%d dk", BREAK_MINS[i]);
+            draw_opt_card(304 + col * 272, 82 + row * 128, 254, 114, b, NULL, g_break_idx == i);
+        }
+    } else if (g_sub == SUB_TPMS) {
+        draw_topbar("LAST\xC4\xB0K BASINCI", 1);
+        draw_sub_left(&IC_lastik_36, "Lastik Bas\xC4\xB1nc\xC4\xB1", "BLE TPMS takibi", "S\xC3\xBCr\xC3\xBC\xC5\x9F ve TM Kokpit", g_tpms_enabled ? TR("A\xC3\xA7\xC4\xB1k") : TR("Kapal\xC4\xB1"), 0);
+        draw_opt_card(304, 82, 254, 160, TR("A\xC3\xA7\xC4\xB1k"), "TPMS takibi aktif", g_tpms_enabled == 1);
+        draw_opt_card(576, 82, 254, 160, TR("Kapal\xC4\xB1"), "TPMS gizli / kapal\xC4\xB1", g_tpms_enabled == 0);
+        rrect(304, 266, 526, 150, 18, T.surface, T.surface2, T.line, 3);
+        ftext(&F_B24, 330, 292, g_tpms_enabled ? "Sens\xC3\xB6r Durumu: Bekleniyor" : "TPMS Takibi Kapal\xC4\xB1", g_tpms_enabled ? T.fg : T.mute);
+        ftext(&F_B22, 330, 336, "\xC3\x96n: -- bar   |   Arka: -- bar", T.mute);
+        ftext(&F_B18, 330, 374, g_tpms_enabled ? "TM Kokpit'te TPMS g\xC3\xB6r\xC3\xBCn\xC3\xBCm\xC3\xBC se\xC3\xA7ilebilir." : "A\xC3\xA7\xC4\xB1ld\xC4\xB1\xC4\x9F\xC4\xB1nda ana ekran ve kokpitte g\xC3\xB6r\xC3\xBCn\xC3\xBCr.", T.mute);
+    } else if (g_sub == SUB_LANG) {
+        draw_topbar(TR("D\xC4\xB0L SE\xC3\x87\xC4\xB0M\xC4\xB0"), 1);
+        draw_sub_left(&IC_dil_36, TR("Dil"), TR("Aray\xC3\xBCz dili"), TR("Saat telefondan gelir"), LANG_NAMES[g_lang], 0);
+        for (i = 0; i < 12; i++) {
+            int col = i % 3, row = i / 3;
+            int x = 304 + col * 178, y = 82 + row * 94, w = 166, h = 82;
+            int sel = (g_lang == i);
+            rrect(x, y, w, h, 14, sel ? T.accent : T.surface, sel ? T.accent : T.surface2, sel ? T.accent : T.line, 3);
+            ftext_c(&F_B22, x + w / 2, y + h / 2 - 11, LANG_NAMES[i], sel ? T.on_accent : T.fg);
+        }
+    } else if (g_sub == SUB_INFO) {
+        int up = (int)uptime_s();
+        int uh = up / 3600, um = (up % 3600) / 60, us = up % 60;
+        int tpct = (g_sm_temp >= 0) ? ((g_sm_temp - 30) * 100 / 60) : 0;
+        uint32_t c_cpu = (!g_sm_on) ? T.mute : (g_sm_cpu > 80 ? T.red : T.accent);
+        uint32_t c_tmp = (!g_sm_on || g_sm_temp < 0) ? T.mute : (g_sm_temp >= 80 ? T.red : (g_sm_temp >= 65 ? T.accent : T.good));
+        uint32_t c_ram = (!g_sm_on) ? T.mute : (g_sm_ram_pct > 85 ? T.red : T.accent);
+        char vb[48];
+        if (tpct < 0) tpct = 0;
+        if (tpct > 100) tpct = 100;
+
+        draw_topbar(TR("S\xC4\xB0STEM B\xC4\xB0LG\xC4\xB0S\xC4\xB0"), 1);
+        tm_card(24, 82, 260, 290, 20, T.surface, T.line, 3);
+        hz_well(44, 102, 62, 62, 16, T.chip);
+        icon(&IC_surum_36, 44 + 13, 102 + 13, T.accent);
+        ftext(&F_B24, 120, 114, "M535 V3", T.fg);
+        ftext(&F_B18, 120, 144, "TMOS v1.0.8", T.accent_text);
+        ftext(&F_B18, 44, 186, "SoC: Allwinner V851S", T.mute);
+        ftext(&F_B18, 44, 214, "Ekran: 5\" 854x480", T.mute);
+        ftext(&F_B18, 44, 242, "Kamera / GPS: Yok", T.mute);
+        snprintf(b, sizeof b, "\xC3\x87" "al\xC4\xB1\xC5\x9Fma: %02d:%02d:%02d", uh, um, us);
+        ftext(&F_B18, 44, 280, b, T.fg);
+        tm_card(24, 386, 260, 72, 18, T.surface, g_sm_on ? T.good : T.line, 3);
+        ftext_c(&F_B22, 154, 411, g_sm_on ? "1 Hz \xC4\xB0ZLEME: A\xC3\x87IK" : "1 Hz \xC4\xB0ZLEME: KAPALI", g_sm_on ? T.good : T.mute);
+
+        /* Sag: M669 tarzi 3 canli bolum (CPU / Sicaklik / RAM) + 30 sn bar grafikleri */
+        tm_card(304, 82, 526, 376, 20, T.surface, T.line, 3);
+        if (g_sm_on) snprintf(vb, sizeof vb, "%%%d", g_sm_cpu);
+        else snprintf(vb, sizeof vb, "--");
+        draw_sm_section(324, 96, 486, "\xC4\xB0\xC5\x9ELEMC\xC4\xB0 (CPU)", vb, g_sm_cpu, g_sm_hist, c_cpu, g_sm_on ? (g_sm_cpu > 80 ? T.red : T.accent_text) : T.mute);
+
+        if (g_sm_on && g_sm_temp >= 0) snprintf(vb, sizeof vb, "%d \xC2\xB0" "C", g_sm_temp);
+        else snprintf(vb, sizeof vb, "--");
+        draw_sm_section(324, 216, 486, "\xC4\xB0\xC5\x9ELEMC\xC4\xB0 SICAKLI\xC4\x9EI", vb, tpct, g_sm_thist, c_tmp, c_tmp);
+
+        if (g_sm_on) snprintf(vb, sizeof vb, "%%%d (%dM/%dM)", g_sm_ram_pct, g_sm_ram_u, g_sm_ram_t);
+        else snprintf(vb, sizeof vb, "--");
+        draw_sm_section(324, 336, 486, "BELLEK (RAM)", vb, g_sm_ram_pct, g_sm_rhist, c_ram, g_sm_on ? (g_sm_ram_pct > 85 ? T.red : T.fg) : T.mute);
+    } else if (g_sub == SUB_UPDATE) {
+        int has_upd = (access("/mnt/extsd/usr.upgrade", F_OK) == 0 || access("/mnt/extsd/full_img.upgrade", F_OK) == 0);
+        draw_topbar("YAZILIM G\xC3\x9CNCELLEME", 1);
+        draw_sub_left(&IC_guncel_36, "G\xC3\xBCncelleme", "SD kart veya OTA", "paketi denetler", has_upd ? "Paket Var" : "G\xC3\xBCncel", 0);
+        rrect(304, 82, 526, 200, 18, T.surface, T.surface2, T.line, 3);
+        ftext(&F_B24, 332, 116, has_upd ? "SD kartta g\xC3\xBCncelleme bulundu" : "SD kartta g\xC3\xBCncelleme paketi yok", T.fg);
+        ftext(&F_B22, 332, 164, "Beklenen: usr.upgrade / full_img.upgrade", T.mute);
+    } else if (g_sub == SUB_SDFMT) {
+        draw_topbar("SD B\xC4\xB0\xC3\x87\xC4\xB0MLEND\xC4\xB0R", 1);
+        draw_sub_left(&IC_sd_28, "SD Bi\xC3\xA7imlendir", "Karttaki t\xC3\xBCm veriler", "silinecektir", "FAT32", 1);
+        rrect(304, 82, 526, 180, 18, T.night ? 0xFF2A0C0Au : 0xFFFBE0DEu, T.night ? 0xFF2A0C0Au : 0xFFFBE0DEu, T.red, 3);
+        ftext(&F_B24, 332, 112, "D\xC4\xB0KKAT: SD kart silinir!", T.red);
+        ftext(&F_B22, 332, 156, "Test modunda SD bi\xC3\xA7imlendirme kilitlidir.", T.fg);
+    } else if (g_sub == SUB_RESET) {
+        draw_topbar("FABR\xC4\xB0KA AYARLARI", 1);
+        draw_sub_left(&IC_sifirla_36, "Fabrika Ayarlar\xC4\xB1", "T\xC3\xBCm TMOS tercihleri", "varsay\xC4\xB1lana d\xC3\xB6ner", "S\xC4\xB1" "f\xC4\xB1rla", 1);
+        rrect(304, 82, 526, 180, 18, T.night ? 0xFF2A0C0Au : 0xFFFBE0DEu, T.night ? 0xFF2A0C0Au : 0xFFFBE0DEu, T.red, 3);
+        ftext(&F_B24, 332, 112, "Varsay\xC4\xB1lan ayarlara d\xC3\xB6n\xC3\xBCls\xC3\xBCn m\xC3\xBC?", T.fg);
+        ftext(&F_B22, 332, 156, "Tema, mola, parlakl\xC4\xB1k ve kokpit s\xC4\xB1" "f\xC4\xB1rlan\xC4\xB1r.", T.mute);
+        rrect(304, 286, 526, 72, 18, T.red, T.red, T.red, 2);
+        ftext_c(&F_B24, 567, 310, "FABR\xC4\xB0KA AYARLARINA D\xC3\x96N", 0xFFFFFFFFu);
+    }
+    draw_toast();
+}
+
+/* ---------------------------------------------------------------- Modallar & CarPlay */
+static const int BRI_CARD[4] = { 87, 110, 680, 260 };
+static const int BRI_OK[4]   = { 347, 304, 160, 48 };
+
+static void draw_bright(void)
+{
+    char b[16];
+    int i, bx = BRI_CARD[0] + 40, by = BRI_CARD[1] + 98, bw = 54, gap = 6;
+    if (prev_mode == M_SETTINGS) draw_settings();
+    else if (prev_mode == M_SUB) draw_sub();
+    else draw_menu();
+    rrect(BRI_CARD[0], BRI_CARD[1], BRI_CARD[2], BRI_CARD[3], 22, T.surface, T.surface2, T.accent, 3);
+    ftext(&F_B28, BRI_CARD[0] + 32, BRI_CARD[1] + 24, "EKRAN PARLAKLI\xC4\x9EI", T.fg);
+    snprintf(b, sizeof b, "%%%d", g_bri);
+    ftext(&F_S40, BRI_CARD[0] + BRI_CARD[2] - 32 - ftext_w(&F_S40, b), BRI_CARD[1] + 18, b, T.accent_text);
+    for (i = 0; i < 10; i++) {
+        int on = ((i + 1) * 10 <= g_bri);
+        rrect(bx + i * (bw + gap), by, bw, 66, 10, on ? T.accent : T.track, on ? T.accent : T.track, on ? T.accent : T.line, 2);
+    }
+    rrect(BRI_OK[0], BRI_OK[1], BRI_OK[2], BRI_OK[3], 14, T.accent, T.accent, T.accent, 2);
+    ftext_c(&F_B24, BRI_OK[0] + BRI_OK[2] / 2, BRI_OK[1] + 12, "TAMAM", T.on_accent);
+}
+
+static const int BRK_CARD[4]   = { 127, 110, 600, 260 };
+static const int BRK_SNOOZE[4] = { 167, 296, 240, 52 };
+static const int BRK_RESET[4]  = { 447, 296, 240, 52 };
+
+static void draw_break_modal(void)
+{
+    if (prev_mode == M_SETTINGS) draw_settings();
+    else if (prev_mode == M_SUB) draw_sub();
+    else draw_menu();
+    rrect(BRK_CARD[0], BRK_CARD[1], BRK_CARD[2], BRK_CARD[3], 22, T.surface, T.surface2, T.red, 3);
+    icon(&IC_mola_30, BRK_CARD[0] + 32, BRK_CARD[1] + 28, T.red);
+    ftext(&F_B28, BRK_CARD[0] + 74, BRK_CARD[1] + 28, "MOLA ZAMANI", T.fg);
+    ftext(&F_B22, BRK_CARD[0] + 32, BRK_CARD[1] + 92, "S\xC3\xBCr\xC3\xBC\xC5\x9F g\xC3\xBCvenli\xC4\x9Fi i\xC3\xA7in k\xC4\xB1sa bir mola verin.", T.mute);
+    rrect(BRK_SNOOZE[0], BRK_SNOOZE[1], BRK_SNOOZE[2], BRK_SNOOZE[3], 14, T.accent, T.accent, T.accent, 2);
+    ftext_c(&F_B24, BRK_SNOOZE[0] + BRK_SNOOZE[2] / 2, BRK_SNOOZE[1] + 14, "30 DK ERTELE", T.on_accent);
+    rrect(BRK_RESET[0], BRK_RESET[1], BRK_RESET[2], BRK_RESET[3], 14, T.surface2, T.surface2, T.line, 3);
+    ftext_c(&F_B24, BRK_RESET[0] + BRK_RESET[2] / 2, BRK_RESET[1] + 14, "SIFIRLA", T.fg);
+}
+
+#define NOTCH_W  ((g_cockpit_mola && g_tpms_enabled && g_cockpit_tpms) ? 244 : 144)
+#define NOTCH_H  42
+#define NOTCH_FR 12
+#define NOTCH_X  (g_notch_cx - NOTCH_W / 2)
+
+static int g_nd_on, g_nd_drag, g_nd_x0, g_nd_cx0;
+
+static int notch_clamp(int cx)
+{
+    int lo = NOTCH_W / 2 + NOTCH_FR, hi = CW - NOTCH_W / 2 - NOTCH_FR;
+    if (cx < lo) cx = lo;
+    if (cx > hi) cx = hi;
+    return cx;
+}
+
+static void draw_carplay(void)
+{
+    int show_tpms = (g_tpms_enabled && g_cockpit_tpms);
+    rect(0, 0, CW, CH, C_CLEAR);
+    /* TM Kokpit: iPhone X tarzi, saga/sola suruklenebilir, tiklayinca ana menuye doner */
+    if (g_cockpit_mola || show_tpms) {
+        const uint32_t BG = 0xFF07090Cu;
+        int nw = NOTCH_W;
+        int nx = g_notch_cx - nw / 2, xx, yy, side;
+        if (nx < NOTCH_FR) nx = NOTCH_FR;
+        if (nx + nw > CW - NOTCH_FR) nx = CW - NOTCH_FR - nw;
+        rrect(nx, -24, nw, NOTCH_H + 24, 18, BG, BG, 0, 0);
+        /* ust koselerde ters kavisler */
+        for (side = 0; side < 2; side++) {
+            int cx = side ? (nx + nw + NOTCH_FR) : (nx - NOTCH_FR);
+            int cy = NOTCH_FR;
+            int x0 = side ? (nx + nw) : (nx - NOTCH_FR);
+            for (yy = 0; yy < NOTCH_FR; yy++) {
+                for (xx = x0; xx < x0 + NOTCH_FR; xx++) {
+                    long dx = (xx - cx) * 2 + 1, dy = (yy - cy) * 2 + 1;
+                    long d2 = dx * dx + dy * dy, R2 = (long)(2 * NOTCH_FR) * (2 * NOTCH_FR);
+                    if (d2 >= R2) {
+                        int a = (d2 >= R2 + 4L * NOTCH_FR) ? 255 : (int)((d2 - R2) * 255 / (4L * NOTCH_FR));
+                        px_blend(xx, yy, BG, a);
+                    }
+                }
+            }
+        }
+        /* tutamak cizgisi */
+        rrect(nx + nw / 2 - 18, NOTCH_H - 6, 36, 3, 1, g_nd_drag ? T.accent : 0xFF3A424Du, g_nd_drag ? T.accent : 0xFF3A424Du, 0, 0);
+        if (g_cockpit_mola && show_tpms) {
+            char b[16];
+            if (BREAK_MINS[g_break_idx] > 0) snprintf(b, sizeof b, "%d dk", g_break_rem_min);
+            else snprintf(b, sizeof b, "-- dk");
+            icon(&IC_mola_30, nx + 14, 4, g_break_due ? T.red : T.accent);
+            ftext(&F_B22, nx + 48, 8, b, g_break_due ? T.red : 0xFFFFFFFFu);
+            icon(&IC_lastik_36, nx + 126, 2, T.accent);
+            ftext(&F_B22, nx + 166, 8, "-- bar", 0xFFFFFFFFu);
+        } else if (g_cockpit_mola) {
+            char b[16];
+            if (BREAK_MINS[g_break_idx] > 0) snprintf(b, sizeof b, "%d dk", g_break_rem_min);
+            else snprintf(b, sizeof b, "-- dk");
+            uint32_t mc = g_break_due ? T.red : 0xFFFFFFFFu;
+            int tw = 30 + 8 + ftext_w(&F_B22, b);
+            int sx = nx + nw / 2 - tw / 2;
+            icon(&IC_mola_30, sx, 4, g_break_due ? T.red : T.accent);
+            ftext(&F_B22, sx + 38, 8, b, mc);
+        } else {
+            int sx = nx + nw / 2 - 54;
+            icon(&IC_lastik_36, sx, 2, T.accent);
+            ftext(&F_B22, sx + 40, 8, "-- bar", 0xFFFFFFFFu);
+        }
+    }
+}
+
+static void redraw(void)
+{
+    long t_a = now_ms();
+    if (mode == M_MENU) draw_menu();
+    else if (mode == M_SETTINGS) draw_settings();
+    else if (mode == M_SUB) draw_sub();
+    else if (mode == M_BRIGHT) draw_bright();
+    else if (mode == M_BREAK_MODAL) draw_break_modal();
+    else if (mode == M_CARPLAY) draw_carplay();
+    else draw_splash();
+    last_draw_ms = now_ms() - t_a;
+    flush();
+    L("FRAME mode=%d sub=%d draw=%ld flush=%ld ms", mode, g_sub, last_draw_ms, last_flush_ms);
+    last_redraw = now_ms();
+    dirty = 0;
+}
+
+/* ---------------------------------------------------------------- Dokunma Yoneticisi */
+static void handle_touch(int st, int rx, int ry)
+{
+    int x, y;
+    map_xy(rx, ry, &x, &y);
+    lrx = rx; lry = ry; lx = x; ly = y; ltouch = (st != 0);
+    if (rawlog_left > 0 || st != 2) L("TS st=%d raw=%d,%d map=%d,%d mode=%d", st, rx, ry, x, y, mode);
+
+    if (g_focus_mode) {
+        if (now_ms() - g_focus_enter_ms >= 350) {
+            g_focus_wake = (st != 0);
+            focus_mode_set(0);
+        }
+        return;
+    }
+    if (st == 0 && g_focus_wake) { g_focus_wake = 0; return; }
+
+    if (mode == M_MENU) {
+        int k, hit = -1;
+        for (k = 0; k < H_N; k++)
+            if (HR[k][2] > 0 && inrect(x, y, HR[k][0], HR[k][1], HR[k][2], HR[k][3])) hit = k;
+        if (st == 1) { press = hit; g_press_ms = now_ms(); g_focus_hold_fired = 0; dirty = 1; }
+        else if (st == 0) {
+            int was = press;
+            press = -1; dirty = 1;
+            if (g_focus_hold_fired) { g_focus_hold_fired = 0; return; }
+            if (hit >= 0 && hit == was) {
+                L("HOME tap %d", hit);
+                if ((hit == H_CP || hit == H_ACT) && engine_ok) start_carplay();
+                else if (hit == H_BRI) {
+                    int nb = ((g_bri / 10) % 10 + 1) * 10;
+                    g_theme_mode = (nb < 50) ? 1 : 2;
+                    apply_bri(nb);
+                    apply_theme(1);
+                    cfg_save();
+                    show_toast("Parlakl\xC4\xB1k %%%d", g_bri);
+                }
+                else if (hit == H_MODE) {
+                    g_theme_mode = (g_theme_mode + 1) % 3;
+                    apply_theme(1); cfg_save();
+                    show_toast("G\xC3\xB6r\xC3\xBCn\xC3\xBCm: %s", MODE_NAMES[g_theme_mode]);
+                } else if (hit == H_FOCUS) {
+                    show_toast(g_focus_enabled ? "Ekran\xC4\xB1 kapatmak i\xC3\xA7in 2 sn bas\xC4\xB1l\xC4\xB1 tutun" : "Odaklanma modu kapal\xC4\xB1");
+                } else if (hit == H_MOLA) {
+                    g_sub = SUB_BREAK; mode = M_SUB;
+                } else if (hit == H_BADGE) {
+                    g_sub = SUB_TPMS; mode = M_SUB;
+                } else if (hit == H_SET) {
+                    mode = M_SETTINGS;
+                }
+            }
+        }
+    } else if (mode == M_SETTINGS) {
+        if (st == 0) {
+            int i;
+            if (inrect(x, y, ST_BACK_R[0], ST_BACK_R[1], ST_BACK_R[2], ST_BACK_R[3])) {
+                mode = M_MENU; dirty = 1; return;
+            }
+            for (i = 0; i < 3; i++) {
+                if (inrect(x, y, ST_TAB_R[i][0], ST_TAB_R[i][1], ST_TAB_R[i][2], ST_TAB_R[i][3])) {
+                    g_set_tab = i; dirty = 1; return;
+                }
+            }
+            for (i = 0; i < 6; i++) {
+                if (inrect(x, y, ST_TILE_R[i][0], ST_TILE_R[i][1], ST_TILE_R[i][2], ST_TILE_R[i][3])) {
+                    if (g_set_tab == 0) {
+                        if (i == 0) { g_dashsel = g_dash; g_ds_flow = 0; g_sub = SUB_DASHSEL; mode = M_SUB; }
+                        else if (i == 1) { g_ds_flow = 0; g_sub = SUB_THEME; mode = M_SUB; }
+                        else if (i == 2) { g_sub = SUB_NIGHT; mode = M_SUB; }
+                        else if (i == 3) { g_sub = SUB_SHORTCUT; mode = M_SUB; }
+                        else if (i == 4) { g_sub = SUB_COCKPIT; mode = M_SUB; }
+                        else if (i == 5) { g_sub = SUB_FOCUS; mode = M_SUB; }
+                    } else if (g_set_tab == 1) {
+                        if (i == 0) { g_sub = SUB_BREAK; mode = M_SUB; }
+                        else if (i == 1) { g_sub = SUB_TPMS; mode = M_SUB; }
+                    } else {
+                        if (i == 0) { g_sub = SUB_LANG; mode = M_SUB; }
+                        else if (i == 1) { if (g_sm_on) sysmon_poll(); g_sub = SUB_INFO; mode = M_SUB; }
+                        else if (i == 2) { g_sub = SUB_UPDATE; mode = M_SUB; }
+                        else if (i == 3) { g_sub = SUB_SDFMT; mode = M_SUB; }
+                        else if (i == 4) { g_sub = SUB_RESET; mode = M_SUB; }
+                    }
+                    dirty = 1;
+                    return;
+                }
+            }
+        }
+    } else if (mode == M_SUB) {
+        if (st == 0) {
+            int i;
+            if (inrect(x, y, ST_BACK_R[0], ST_BACK_R[1], ST_BACK_R[2], ST_BACK_R[3])) {
+                if (g_sub == SUB_THEME && g_ds_flow) { g_ds_flow = 0; g_sub = SUB_DASHSEL; }
+                else { g_sub = SUB_NONE; mode = M_SETTINGS; }
+                dirty = 1; return;
+            }
+            if (g_sub == SUB_DASHSEL) {
+                if (inrect(x, y, 24, 210, 64, 96)) { g_dashsel = (g_dashsel + 2) % 3; dirty = 1; }
+                else if (inrect(x, y, 766, 210, 64, 96)) { g_dashsel = (g_dashsel + 1) % 3; dirty = 1; }
+                else if (inrect(x, y, 590, 396, 240, 62)) {
+                    g_dash = g_dashsel; cfg_save();
+                    g_ds_flow = 1; g_sub = SUB_THEME; dirty = 1;
+                } else if (inrect(x, y, 108, 84, 638, 290)) {
+                    g_dash = g_dashsel; cfg_save();
+                    show_toast("Tema: %s", DASH_NAMES[g_dash]);
+                }
+            } else if (g_sub == SUB_THEME) {
+                for (i = 0; i < 12; i++) {
+                    int col = i % 6, row = i / 6;
+                    if (inrect(x, y, 24 + col * 136, 108 + row * 82, 126, 72)) {
+                        g_theme_color = i; apply_theme(0); cfg_save(); return;
+                    }
+                }
+                for (i = 0; i < 3; i++) {
+                    if (inrect(x, y, 24 + i * 204, 314, 192, 136)) {
+                        g_theme_mode = i; apply_theme(1); cfg_save(); return;
+                    }
+                }
+                if (inrect(x, y, 646, 376, 184, 74)) {
+                    g_sub = SUB_NONE; g_ds_flow = 0; mode = M_SETTINGS;
+                    show_toast("Tema kaydedildi");
+                }
+            } else if (g_sub == SUB_NIGHT) {
+                if (inrect(x, y, 614, 108, 88, 60)) { g_night_start = (g_night_start + 1440 - 10) % 1440; apply_theme(1); cfg_save(); }
+                else if (inrect(x, y, 720, 108, 88, 60)) { g_night_start = (g_night_start + 10) % 1440; apply_theme(1); cfg_save(); }
+                else if (inrect(x, y, 614, 240, 88, 60)) { g_night_end = (g_night_end + 1440 - 10) % 1440; apply_theme(1); cfg_save(); }
+                else if (inrect(x, y, 720, 240, 88, 60)) { g_night_end = (g_night_end + 10) % 1440; apply_theme(1); cfg_save(); }
+                else if (inrect(x, y, 614, 372, 88, 60)) { if (g_night_bri > 10) g_night_bri -= 10; apply_theme(1); cfg_save(); }
+                else if (inrect(x, y, 720, 372, 88, 60)) { if (g_night_bri < 100) g_night_bri += 10; apply_theme(1); cfg_save(); }
+            } else if (g_sub == SUB_SHORTCUT) {
+                if (inrect(x, y, 304, 82, 254, 180)) { g_float_btn = 1; cfg_save(); dirty = 1; }
+                else if (inrect(x, y, 576, 82, 254, 180)) { g_float_btn = 0; cfg_save(); dirty = 1; }
+            } else if (g_sub == SUB_FOCUS) {
+                if (inrect(x, y, 304, 82, 254, 160)) { g_focus_enabled = 1; cfg_save(); dirty = 1; }
+                else if (inrect(x, y, 576, 82, 254, 160)) { g_focus_enabled = 0; cfg_save(); dirty = 1; }
+                else if (inrect(x, y, 304, 266, 526, 72)) { g_focus_wake = 0; focus_mode_set(1); }
+            } else if (g_sub == SUB_COCKPIT) {
+                if (g_tpms_enabled) {
+                    if (inrect(x, y, 304, 82, 254, 116)) { g_cockpit_mola = 1; cfg_save(); dirty = 1; }
+                    else if (inrect(x, y, 576, 82, 254, 116)) { g_cockpit_mola = 0; cfg_save(); dirty = 1; }
+                    else if (inrect(x, y, 304, 214, 254, 116)) { g_cockpit_tpms = 1; cfg_save(); dirty = 1; }
+                    else if (inrect(x, y, 576, 214, 254, 116)) { g_cockpit_tpms = 0; cfg_save(); dirty = 1; }
+                    else if (inrect(x, y, 304, 348, 526, 68)) { g_notch_cx = CW / 2; cfg_save(); dirty = 1; }
+                } else {
+                    if (inrect(x, y, 304, 82, 254, 160)) { g_cockpit_mola = 1; cfg_save(); dirty = 1; }
+                    else if (inrect(x, y, 576, 82, 254, 160)) { g_cockpit_mola = 0; cfg_save(); dirty = 1; }
+                    else if (inrect(x, y, 304, 266, 526, 72)) { g_notch_cx = CW / 2; cfg_save(); dirty = 1; }
+                }
+            } else if (g_sub == SUB_TPMS) {
+                if (inrect(x, y, 304, 82, 254, 160)) { g_tpms_enabled = 1; cfg_save(); dirty = 1; }
+                else if (inrect(x, y, 576, 82, 254, 160)) { g_tpms_enabled = 0; cfg_save(); dirty = 1; }
+            } else if (g_sub == SUB_BREAK) {
+                for (i = 0; i < 6; i++) {
+                    int col = i % 2, row = i / 2;
+                    if (inrect(x, y, 304 + col * 272, 82 + row * 128, 254, 114)) {
+                        g_break_idx = i; break_reset(BREAK_MINS[i]); cfg_save(); dirty = 1; break;
+                    }
+                }
+            } else if (g_sub == SUB_LANG) {
+                for (i = 0; i < 12; i++) {
+                    int col = i % 3, row = i / 3;
+                    if (inrect(x, y, 304 + col * 178, 82 + row * 94, 166, 82)) {
+                        g_lang = i; cfg_save(); dirty = 1; break;
+                    }
+                }
+            } else if (g_sub == SUB_INFO) {
+                if (inrect(x, y, 24, 386, 260, 72)) {
+                    g_sm_on = !g_sm_on;
+                    if (g_sm_on) sysmon_poll();
+                    dirty = 1;
+                }
+            } else if (g_sub == SUB_RESET) {
+                if (inrect(x, y, 304, 286, 526, 72)) {
+                    cfg_defaults();
+                    apply_theme(1);
+                    apply_bri(g_bri);
+                    break_reset(BREAK_MINS[g_break_idx]);
+                    cfg_save();
+                    g_sub = SUB_NONE; mode = M_SETTINGS;
+                    show_toast("Fabrika ayarlar\xC4\xB1na d\xC3\xB6n\xC3\xBCld\xC3\xBC");
+                }
+            }
+        }
+    } else if (mode == M_BRIGHT) {
+        if (st == 1 || st == 2 || st == 0) {
+            int bx = BRI_CARD[0] + 40, by = BRI_CARD[1] + 98, bw = 54, gap = 6;
+            if (inrect(x, y, bx, by - 10, 10 * (bw + gap), 86)) {
+                int idx = (x - bx) / (bw + gap);
+                if (idx < 0) idx = 0;
+                if (idx > 9) idx = 9;
+                apply_bri((idx + 1) * 10);
+                return;
+            }
+            if (st == 0 && (inrect(x, y, BRI_OK[0], BRI_OK[1], BRI_OK[2], BRI_OK[3]) ||
+                            !inrect(x, y, BRI_CARD[0], BRI_CARD[1], BRI_CARD[2], BRI_CARD[3]))) {
+                mode = prev_mode; dirty = 1;
+            }
+        }
+    } else if (mode == M_BREAK_MODAL) {
+        if (st == 0) {
+            if (inrect(x, y, BRK_SNOOZE[0], BRK_SNOOZE[1], BRK_SNOOZE[2], BRK_SNOOZE[3])) {
+                break_reset(30); mode = prev_mode; dirty = 1;
+                show_toast("Mola 30 dk ertelendi");
+            } else if (inrect(x, y, BRK_RESET[0], BRK_RESET[1], BRK_RESET[2], BRK_RESET[3])) {
+                break_reset(BREAK_MINS[g_break_idx]); mode = prev_mode; dirty = 1;
+                show_toast("Mola s\xC4\xB1" "f\xC4\xB1rland\xC4\xB1");
+            }
+        }
+    } else if (mode == M_CARPLAY) {
+        char b[96];
+        if (g_cockpit_mola || (g_tpms_enabled && g_cockpit_tpms)) {
+            if (st == 1 && y <= NOTCH_H + 14 && x >= NOTCH_X - 10 && x <= NOTCH_X + NOTCH_W + 10) {
+                g_nd_on = 1; g_nd_drag = 0; g_nd_x0 = x; g_nd_cx0 = g_notch_cx;
+                return;
+            }
+            if (g_nd_on) {
+                if (st == 2) {
+                    int dx = x - g_nd_x0;
+                    if (!g_nd_drag && (dx > 14 || dx < -14)) g_nd_drag = 1;
+                    if (g_nd_drag) {
+                        int n = notch_clamp(g_nd_cx0 + dx);
+                        if (n != g_notch_cx) { g_notch_cx = n; redraw(); }
+                    }
+                    return;
+                }
+                if (st == 0) {
+                    int was_drag = g_nd_drag;
+                    g_nd_on = 0; g_nd_drag = 0;
+                    if (was_drag) { cfg_save(); redraw(); }
+                    else { stop_carplay(); }
+                    return;
+                }
+            }
+        }
+        snprintf(b, sizeof b, "{\"cmd\":53,\"ret\":2,\"st\":%d,\"x\":%d,\"y\":%d}", st, x, y);
+        ucmd(b, 0, NULL, 0);
+    }
+}

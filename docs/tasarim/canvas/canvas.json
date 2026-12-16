@@ -1,0 +1,143 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-15T12:10:00Z"
+ },
+ "title": "M535 Ride Play Basic V3 — TMOS ekranları 854×480",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 280,
+   "w": 854,
+   "h": 480,
+   "title": "Ana ekran · TURUNCU · GECE",
+   "is_interactive": true
+  },
+  "Main-turuncu-gunduz.dc.html": {
+   "x": 934,
+   "y": 280,
+   "w": 854,
+   "h": 480,
+   "title": "Ana ekran · TURUNCU · GÜNDÜZ",
+   "is_interactive": true
+  },
+  "Main-cyan-gece.dc.html": {
+   "x": 1868,
+   "y": 280,
+   "w": 854,
+   "h": 480,
+   "title": "Ana ekran · CYAN · GECE",
+   "is_interactive": true
+  },
+  "Main-cyan-gunduz.dc.html": {
+   "x": 2802,
+   "y": 280,
+   "w": 854,
+   "h": 480,
+   "title": "Ana ekran · CYAN · GÜNDÜZ",
+   "is_interactive": true
+  },
+  "Ayarlar-turuncu-gece.dc.html": {
+   "x": 0,
+   "y": 840,
+   "w": 854,
+   "h": 480,
+   "title": "Ayarlar · TURUNCU · GECE",
+   "is_interactive": true
+  },
+  "Ayarlar-turuncu-gunduz.dc.html": {
+   "x": 934,
+   "y": 840,
+   "w": 854,
+   "h": 480,
+   "title": "Ayarlar · TURUNCU · GÜNDÜZ",
+   "is_interactive": true
+  },
+  "Ayarlar-cyan-gece.dc.html": {
+   "x": 1868,
+   "y": 840,
+   "w": 854,
+   "h": 480,
+   "title": "Ayarlar · CYAN · GECE",
+   "is_interactive": true
+  },
+  "Ayarlar-cyan-gunduz.dc.html": {
+   "x": 2802,
+   "y": 840,
+   "w": 854,
+   "h": 480,
+   "title": "Ayarlar · CYAN · GÜNDÜZ",
+   "is_interactive": true
+  },
+  "Parlaklik.dc.html": {
+   "x": 0,
+   "y": 1960,
+   "w": 854,
+   "h": 480,
+   "title": "Parlaklık · dokunmalı 10 adım (sürükleme yok)",
+   "is_interactive": true
+  },
+  "Ayarlar-Surus.dc.html": {
+   "x": 0,
+   "y": 1400,
+   "w": 854,
+   "h": 480,
+   "title": "Ayarlar · SÜRÜŞ · turuncu gece",
+   "is_interactive": true
+  },
+  "Ayarlar-Sistem.dc.html": {
+   "x": 934,
+   "y": 1400,
+   "w": 854,
+   "h": 480,
+   "title": "Ayarlar · SİSTEM · turuncu gece",
+   "is_interactive": true
+  },
+  "Mobil.dc.html": {
+   "x": 1868,
+   "y": 1400,
+   "w": 854,
+   "h": 480,
+   "title": "Mobil bağlantı · turuncu gece",
+   "is_interactive": true
+  },
+  "CarPlay.dc.html": {
+   "x": 2802,
+   "y": 1400,
+   "w": 854,
+   "h": 480,
+   "title": "CarPlay açıkken (şeffaf katman)",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Main-turuncu-gunduz.dc.html",
+  "Main-cyan-gece.dc.html",
+  "Main-cyan-gunduz.dc.html",
+  "Ayarlar-turuncu-gece.dc.html",
+  "Ayarlar-turuncu-gunduz.dc.html",
+  "Ayarlar-cyan-gece.dc.html",
+  "Ayarlar-cyan-gunduz.dc.html",
+  "Parlaklik.dc.html",
+  "Ayarlar-Surus.dc.html",
+  "Ayarlar-Sistem.dc.html",
+  "Mobil.dc.html",
+  "CarPlay.dc.html"
+ ],
+ "notes": {
+  "t1": {
+   "kind": "title1",
+   "x": 0,
+   "y": 0,
+   "maxW": 3736,
+   "text": "M535 Ride Play Basic V3 · M669 Hibrit tema yapısı · 854×480 · gece/gündüz × turuncu/cyan"
+  }
+ },
+ "designSystems": []
+}

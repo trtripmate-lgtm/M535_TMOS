@@ -1,0 +1,19 @@
+# Extracted stock rootfs & firmware binaries
+extracted/
+Firmwares/
+scratchpad/
+*.upgrade
+*.sqfs
+*.img
+*.bin
+
+# Compiled outputs & caches
+tools/tm535/sd/tm535/tm535
+*.o
+*.a
+*.so
+__pycache__/
+*.pyc
+*.log
+.DS_Store
+Thumbs.db

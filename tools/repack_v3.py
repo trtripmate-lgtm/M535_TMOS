@@ -1,0 +1,107 @@
+#!/usr/bin/env python3
+"""
+M535 / Ride Play Basic V3 - usr.upgrade paketleyici (WSL Tmapp_test icinde calisir).
+Yalnizca /usr (mtd4, 7808 KB = 7.995.392 B) bolumunu gunceller; bootloader/kernel/rootfs1'e dokunmaz.
+
+Kullanim:
+  wsl -d Tmapp_test -- python3 /mnt/c/Users/murat/Projects/M535_TMOS/tools/repack_v3.py [surum]
+Ornek:
+  wsl -d Tmapp_test -- python3 /mnt/c/Users/murat/Projects/M535_TMOS/tools/repack_v3.py 1.0.0
+"""
+import hashlib
+import os
+import shutil
+import subprocess
+import sys
+
+ROOT = "/mnt/c/Users/murat/Projects/M535_TMOS"
+PART2_SQFS = os.path.join(ROOT, "extracted", "part2.sqfs")
+TM535_BIN = os.path.join(ROOT, "tools", "tm535", "sd", "tm535", "tm535")
+CP_HOME_PNG = os.path.join(ROOT, "tools", "tm535", "sd", "tm535", "cp_home.png")
+WORK_DIR = "/tmp/m535_usr_work"
+OUT_SQFS = "/tmp/m535_usr_new.sqfs"
+
+MTD4_MAX = 7808 * 1024  # 7.995.392 B
+
+ver = sys.argv[1] if len(sys.argv) > 1 else "1.0.0"
+# 61 bayt ASCII son ek (/bin/upgrade: len % 1024, printable ASCII 0x20..0x7E)
+trailer = f"M535_TMOS_V{ver}_480x854_BAL-R050C2S7002_mtc.202612161240".ljust(61, "0")[:61].encode("ascii")
+assert all(0x20 <= b <= 0x7E for b in trailer), "Trailer printable ASCII olmali"
+
+out_dir = os.path.join(ROOT, "Firmwares")
+os.makedirs(out_dir, exist_ok=True)
+out_img = os.path.join(out_dir, f"M535v{ver}_usr.upgrade")
+
+# 1) Stok part2.sqfs'yi ext4 /tmp altina ac (symlink ve izinler bozulmasin)
+if os.path.exists(WORK_DIR):
+    shutil.rmtree(WORK_DIR)
+subprocess.run(["unsquashfs", "-d", WORK_DIR, PART2_SQFS], check=True)
+
+# 2) Stok UI ve gereksiz araclari cikar
+remove_bins = [
+    "bin/application",
+    "bin/res.disk",
+    "bin/htop",
+    "bin/iperf",
+    "bin/ramparser",
+    "bin/gxplayer.exe",
+    "bin/check_stream.sh",
+    "bin/monitor-selfboot.sh",
+    "bin/SHOW_FRONT.wav",
+    "bin/SHOW_REAR.wav",
+    "bin/OPEN_MIC.wav",
+    "bin/CLOSE_MIC.wav",
+    "bin/LOCK.wav",
+    "bin/CAPTION.wav",
+]
+for rel in remove_bins:
+    p = os.path.join(WORK_DIR, rel)
+    if os.path.lexists(p):
+        os.remove(p)
+
+# 3) TMOS ikilisini /usr/bin/application olarak yerlestir + strip
+dst_app = os.path.join(WORK_DIR, "bin", "application")
+shutil.copy2(TM535_BIN, dst_app)
+os.chmod(dst_app, 0o755)
+subprocess.run(["arm-linux-gnueabihf-strip", "-s", dst_app], check=False)
+
+# 4) TripMate CarPlay Home ikonu + carplay.ini
+dst_cp = os.path.join(WORK_DIR, "bin", "cp_home.png")
+if os.path.exists(CP_HOME_PNG):
+    shutil.copy2(CP_HOME_PNG, dst_cp)
+    os.chmod(dst_cp, 0o644)
+
+ini_path = os.path.join(WORK_DIR, "bin", "carplay.ini")
+if os.path.exists(ini_path):
+    ini = open(ini_path, encoding="utf-8").read()
+    ini = ini.replace("oemIconLabel=Home", "oemIconLabel=TripMate")
+    open(ini_path, "w", encoding="utf-8").write(ini)
+
+# 5) SquashFS XZ (256K blok) paketle
+if os.path.exists(OUT_SQFS):
+    os.remove(OUT_SQFS)
+subprocess.run(
+    ["mksquashfs", WORK_DIR, OUT_SQFS, "-comp", "xz", "-b", "262144", "-noappend", "-all-root"],
+    check=True,
+)
+
+sq_data = open(OUT_SQFS, "rb").read()
+assert sq_data[:4] == b"hsqs", "SquashFS magic hatali"
+
+# 1024 bayta hizala + 61 bayt trailer ekle (upgrade: r4 = total_len % 1024)
+pad = (1024 - (len(sq_data) % 1024)) % 1024
+padded_len = len(sq_data) + pad
+total_len = padded_len + len(trailer)
+assert total_len <= MTD4_MAX, f"Boyut mtd4 sinirini asti: {total_len} > {MTD4_MAX}"
+
+with open(out_img, "wb") as f:
+    f.write(sq_data)
+    if pad:
+        f.write(b"\xff" * pad)
+    f.write(trailer)
+
+sha = hashlib.sha256(open(out_img, "rb").read()).hexdigest().upper()
+print(f"OK: {out_img}")
+print(f"SquashFS: {len(sq_data)} B | Padded: {padded_len} B | Total (+61B): {total_len} B / {MTD4_MAX} B (bos: {MTD4_MAX - total_len} B)")
+print(f"Trailer: {trailer.decode('ascii')}")
+print(f"SHA256: {sha}")
