@@ -1032,7 +1032,8 @@ int main(void) {
       g_toast[0] = 0;
       dirty = 1;
     }
-    if (dirty && mode != M_CARPLAY && now_ms() - last_redraw >= 33)
+    if (dirty && !g_focus_mode && mode != M_CARPLAY &&
+        now_ms() - last_redraw >= 33)
       redraw();
     if (now_ms() - last_sync >= 2000) {
       last_sync = now_ms();

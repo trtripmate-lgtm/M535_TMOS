@@ -59,7 +59,8 @@
 
 | İmaj | Ne içerir | Derlendi | Cihaz testi | Not |
 | --- | --- | --- | --- | --- |
-| `Firmwares/M535v1.0.14_usr.upgrade` | v1.0.13 + **Basitleştirilmiş Odaklanma Modu** (`/dev/disp` ioctl yok; `cmd:64 value:1` min arka ışık + siyah ekran + dokununca `cmd:64` parlaklık ve arayüz geri gelir, `5.836.861 B`, SHA256 `B7ACC4A8...`) | evet (`16.12.2026`) | **Flash'tan açıldı ✓** (`mtd_flash`) | Güncel kalıcı imaj |
+| `Firmwares/M535v1.0.15_usr.upgrade` | v1.0.14 + **Tam siyah + çizimsiz Odak Modu** (`cmd:64 value:1` + `1000 ms` uyanma koruması + zero redraw) + **güçlendirilmiş 3D kart derinliği & `hz_bg` radyal vurgu parlaması** (`5.836.861 B`, SHA256 `DE352970...`) | evet (`16.12.2026`) | **Flash'tan açıldı ✓** (`mtd_flash`) | Güncel kalıcı imaj |
+| `Firmwares/M535v1.0.14_usr.upgrade` | v1.0.13 + **Basitleştirilmiş Odaklanma Modu** (`/dev/disp` ioctl yok; `cmd:64 value:1` min arka ışık + siyah ekran + dokununca `cmd:64` parlaklık ve arayüz geri gelir, `5.836.861 B`, SHA256 `B7ACC4A8...`) | evet (`16.12.2026`) | **Flash'tan açıldı ✓** (`mtd_flash`) | Önceki |
 | `Firmwares/M535v1.0.13_usr.upgrade` | v1.0.12 + **BusyBox `mkfs.vfat` düzeltmesi** (`-n TRIPMATE` + `umount -f/-l`) + **3D gölgeli `tm_card` tasarım bütünlüğü** (toast, parlaklık, mola modalı, gece/TPMS/SD/sıfırlama uyarı kutuları, `5.836.861 B`, SHA256 `7D643129...`) | evet (`16.12.2026`) | **Flash'tan açıldı ✓** (`mtd_flash`) | Önceki |
 | `Firmwares/M535v1.0.12_usr.upgrade` | v1.0.11 + **2 sn basılı tutma düzeltmesi** (`p_down && (!touching \|\| g_focus_mode)` ile `g_press_ms` sıfırlanmaz, `5.836.861 B`, SHA256 `017511D5...`) | evet (`16.12.2026`) | **Flash'tan açıldı ✓** (`mtd_flash`) | Önceki |
 | `Firmwares/M535v1.0.11_usr.upgrade` | v1.0.10 + **Odaklanma Modu uyanma düzeltmesi** (yalnız yeni dokunuş `st == 1` uyandırır; `st == 2` / parmak kaldırma uyandırmaz, `5.836.861 B`, SHA256 `730548B8...`) | evet (`16.12.2026`) | **Flash'tan açıldı ✓** (`mtd_flash`) | Önceki |

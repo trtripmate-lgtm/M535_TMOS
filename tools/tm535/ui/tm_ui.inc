@@ -344,14 +344,24 @@ static void focus_mode_set(int on)
 {
     char b[48];
     g_focus_mode = on ? 1 : 0;
-    if (g_focus_mode) g_focus_enter_ms = now_ms();
-    if (engine_ok) {
-        int bv = g_focus_mode ? 1 : (night_now() && g_theme_mode == 0 ? g_night_bri : g_bri);
-        snprintf(b, sizeof b, "{\"cmd\":64,\"ret\":1,\"value\":%d}", bv);
-        ucmd(b, 0, NULL, 0);
+    if (g_focus_mode) {
+        g_focus_enter_ms = now_ms();
+        if (engine_ok) {
+            snprintf(b, sizeof b, "{\"cmd\":64,\"ret\":1,\"value\":1}");
+            ucmd(b, 0, NULL, 0);
+        }
+        rect(0, 0, CW, CH, 0xFF000000u);
+        flush();
+        dirty = 0;
+    } else {
+        if (engine_ok) {
+            int bv = (night_now() && g_theme_mode == 0) ? g_night_bri : g_bri;
+            snprintf(b, sizeof b, "{\"cmd\":64,\"ret\":1,\"value\":%d}", bv);
+            ucmd(b, 0, NULL, 0);
+        }
+        dirty = 1;
     }
     L("ODAK MODU %s", g_focus_mode ? "ACIK" : "KAPALI");
-    dirty = 1;
 }
 
 static void apply_theme(int send_motor)
@@ -434,25 +444,31 @@ static uint32_t  g_hz_bgkey = 0;
 static void hz_bg(void)
 {
     const size_t n = (size_t)CW * CH;
-    uint32_t key = (T.bg * 2654435761u) ^ (T.night ? 0x5A5A1234u : 0x1234A5A5u);
+    uint32_t key = (T.bg * 2654435761u) ^ (T.accent * 2246822519u) ^ (T.night ? 0x5A5A1234u : 0x1234A5A5u);
     if (!g_hz_bg) g_hz_bg = (uint32_t *)malloc(n * 4);
     if (g_hz_bg && g_hz_bgkey == key) { memcpy(cv, g_hz_bg, n * 4); return; }
-    const uint32_t c0 = hz_shade(T.bg, T.night ? 10 : 6), c1 = hz_shade(T.bg, T.night ? -4 : -12);
+    const uint32_t c0 = hz_shade(T.bg, T.night ? 14 : 8), c1 = hz_shade(T.bg, T.night ? -6 : -14);
     const int r0 = (c0 >> 16) & 255, g0 = (c0 >> 8) & 255, b0 = c0 & 255;
     const int r1 = (c1 >> 16) & 255, g1 = (c1 >> 8) & 255, b1 = c1 & 255;
+    const int ar = (T.accent >> 16) & 255, ag = (T.accent >> 8) & 255, ab = T.accent & 255;
+    const int glow_max = T.night ? 26 : 16;
     int x, y;
     for (y = 0; y < CH; y++) {
-        float dy = (y - 190) / 340.0f, dy2 = dy * dy;
+        float dy = (y - 180) / 310.0f, dy2 = dy * dy;
         uint32_t *row = cv + (size_t)y * CW;
         for (x = 0; x < CW; x++) {
-            float dx = (x - CW / 2) / 480.0f;
+            float dx = (x - CW / 2) / 420.0f;
             float t = sqrtf(dx * dx + dy2);
             if (t > 1.0f) t = 1.0f;
             int it = (int)(t * 255.0f);
-            row[x] = 0xFF000000u |
-                     ((uint32_t)(r0 + ((r1 - r0) * it) / 255) << 16) |
-                     ((uint32_t)(g0 + ((g1 - g0) * it) / 255) << 8) |
-                     (uint32_t)(b0 + ((b1 - b0) * it) / 255);
+            int rr = r0 + ((r1 - r0) * it) / 255;
+            int gg = g0 + ((g1 - g0) * it) / 255;
+            int bb = b0 + ((b1 - b0) * it) / 255;
+            int ga = ((255 - it) * (255 - it) * glow_max) / (255 * 255);
+            rr += ((ar - rr) * ga) / 255;
+            gg += ((ag - gg) * ga) / 255;
+            bb += ((ab - bb) * ga) / 255;
+            row[x] = 0xFF000000u | ((uint32_t)rr << 16) | ((uint32_t)gg << 8) | (uint32_t)bb;
         }
     }
     if (g_hz_bg) { memcpy(g_hz_bg, cv, n * 4); g_hz_bgkey = key; }
@@ -497,8 +513,8 @@ static void tm_shadow(int x, int y, int w, int h, int r)
 static void tm_card(int x, int y, int w, int h, int r, uint32_t fill, uint32_t border, int bw)
 {
     int bright = hz_lum(fill) > 150;
-    uint32_t ctop = hz_shade(fill, T.night ? (bright ? 26 : 15) : 9);
-    uint32_t cbot = hz_shade(fill, T.night ? (bright ? -18 : -11) : -15);
+    uint32_t ctop = hz_shade(fill, T.night ? (bright ? 30 : 20) : 12);
+    uint32_t cbot = hz_shade(fill, T.night ? (bright ? -22 : -14) : -18);
     int j, i;
     tm_shadow(x, y, w, h, r);
     rrect(x, y, w, h, r, ctop, cbot, border, bw);
@@ -536,9 +552,10 @@ static void tm_card(int x, int y, int w, int h, int r, uint32_t fill, uint32_t b
         }
         {
             int hy = y + bw + 1, by = y + h - bw - 2;
-            int ha = T.night ? (bright ? 85 : 38) : 175, ba = T.night ? 70 : 45;
+            int ha = T.night ? (bright ? 115 : 64) : 200, ba = T.night ? 95 : 60;
             for (i = x + r; i < x + w - r; i++) {
                 px_blend(i, hy, 0xFFFFFFFFu, ha);
+                px_blend(i, hy + 1, 0xFFFFFFFFu, ha / 2);
                 px_blend(i, by, 0xFF000000u, ba);
             }
         }
@@ -1259,9 +1276,11 @@ static void redraw(void)
     long t_a = now_ms();
     if (g_focus_mode) {
         rect(0, 0, CW, CH, 0xFF000000u);
-        ftext_c(&F_B18, CW / 2, CH / 2 - 10, "Odak Modu \xC2\xB7 A\xC3\xA7mak i\xC3\xA7in dokunun", 0xFF282C34u);
+        flush();
+        dirty = 0;
+        return;
     }
-    else if (mode == M_MENU) draw_menu();
+    if (mode == M_MENU) draw_menu();
     else if (mode == M_SETTINGS) draw_settings();
     else if (mode == M_SUB) draw_sub();
     else if (mode == M_BRIGHT) draw_bright();
@@ -1284,7 +1303,7 @@ static void handle_touch(int st, int rx, int ry)
     if (rawlog_left > 0 || st != 2) L("TS st=%d raw=%d,%d map=%d,%d mode=%d", st, rx, ry, x, y, mode);
 
     if (g_focus_mode) {
-        if (st == 1 && now_ms() - g_focus_enter_ms >= 250) {
+        if (st == 1 && now_ms() - g_focus_enter_ms >= 1000) {
             g_focus_wake = 1;
             focus_mode_set(0);
         }
