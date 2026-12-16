@@ -1,7 +1,7 @@
 # 20 — M535 (Ride Play Basic V3) TMOS Handoff ve Teknik Başvuru Rehberi
 
 > **Amaç:** Bu belge, projeyi devralacak herhangi bir mühendis veya yapay zeka ajanının sıfırdan bağlam aramadan **derleme, varlık (font/ikon) üretimi, SquashFS imaj paketleme, ADB/MTD4 flashlama, Wi-Fi OTA yayını, UI tasarım şablonları ve protokol ayrıntılarını** eksiksiz uygulayabilmesi için tek kaynak (Single Source of Truth) olarak hazırlanmıştır.
-> **Son güncelleme:** 16 Aralık 2026 — Aktif sürüm: **`v1.0.29`** (`Firmwares/M535v1.0.29_usr.upgrade`).
+> **Son güncelleme:** 16 Aralık 2026 — Aktif sürüm: **`v1.0.30`** (`Firmwares/M535v1.0.30_usr.upgrade`).
 
 ---
 
@@ -43,8 +43,9 @@
 | `cmd` | İşlev | Örnek / Not |
 | --- | --- | --- |
 | `0` | Motor hazır sorgusu (`ret:1`) | Açılışta cevap gelene kadar beklenir (~2.1 sn) |
-| `49` | Telefon bağlantı durumu (`ret:1`) | `0` = bağlı değil, `2` = bağlı (300 ms'de bir sorgulanır; `2` olunca otomatik yansıtma) |
-| `50` | Link modu (`ret:1, value:3\|4`) | `3` = Apple CarPlay, `4` = Android Auto (`M_RIDEPLAY` 2 sn basılı tutunca değiştirilir) |
+| `49` | Telefon bağlantı durumu (`ret:1`) | `0` = bağlı değil; `(v & 0xF) == 2` = Apple CarPlay bağlı; `((v >> 4) & 0xF) >= 1` = Android Auto bağlı (300 ms'de bir sorgulanır) |
+| `94` | Link modu (`ret:2, juices_mode:0\|1`) | `0` = Apple CarPlay, `1` = Android Auto (açılışta `INIT_CMDS` ve `M_RIDEPLAY` 2 sn basılı tutma ile ayarlanır) |
+| `50` | Yansıtma başlatma modu (`ret:1, value:3`) | CarPlay ve Android Auto'nun ikisinde de `value:3` kullanılır |
 | `56` | Yansıtma oturumunu hazırla/sıfırla | Mod değişimi ve CarPlay başlatma öncesi |
 | `40` / `51` | CarPlay / Android Auto video katmanını aç | `start_carplay()` / `start_androidauto()` |
 | `52` | Yansıtmadan çık (`ret:2`) | `stop_carplay()` — ana menüye döner |

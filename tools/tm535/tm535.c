@@ -736,17 +736,18 @@ static void stop_carplay(void);
 
 #include "ui/tm_ui.inc"
 
-static void start_link_mode(int val, const char *tag) {
+static void start_link_mode(int jm, const char *tag) {
   long a = now_ms();
-  char cmd50[48];
-  const char *seq[4];
-  snprintf(cmd50, sizeof cmd50, "{\"cmd\":50,\"ret\":1,\"value\":%d}", val);
-  seq[0] = "{\"cmd\":56,\"ret\":1}";
-  seq[1] = cmd50;
-  seq[2] = "{\"cmd\":40,\"ret\":2,\"x\":0,\"y\":0,\"win_w\":854,\"win_h\":480,\"img_w\":864,\"img_h\":480}";
-  seq[3] = "{\"cmd\":51,\"ret\":1}";
-  L("%s START", tag);
-  for (int i = 0; i < 4; i++) {
+  char cmd94[64];
+  const char *seq[5];
+  snprintf(cmd94, sizeof cmd94, "{\"cmd\":94,\"ret\":2,\"juices_mode\":%d}", jm);
+  seq[0] = cmd94;
+  seq[1] = "{\"cmd\":56,\"ret\":1}";
+  seq[2] = "{\"cmd\":50,\"ret\":1,\"value\":3}";
+  seq[3] = "{\"cmd\":40,\"ret\":2,\"x\":0,\"y\":0,\"win_w\":854,\"win_h\":480,\"img_w\":864,\"img_h\":480}";
+  seq[4] = "{\"cmd\":51,\"ret\":1}";
+  L("%s START (juices_mode=%d)", tag, jm);
+  for (int i = 0; i < 5; i++) {
     ucmd(seq[i], 0, NULL, 0);
     usleep(1500);
   }
@@ -757,8 +758,8 @@ static void start_link_mode(int val, const char *tag) {
   L("%s START komutlari %ld ms, ekran %ld ms", tag, cp_cmd_ms, now_ms() - a);
 }
 
-static void start_carplay(void) { start_link_mode(3, "CARPLAY"); }
-static void start_androidauto(void) { start_link_mode(4, "ANDROID_AUTO"); }
+static void start_carplay(void) { start_link_mode(0, "CARPLAY"); }
+static void start_androidauto(void) { start_link_mode(1, "ANDROID_AUTO"); }
 
 static void stop_carplay(void) {
   L("CARPLAY STOP");
@@ -833,11 +834,11 @@ static int wait_engine(int max_ms) {
   long a = now_ms();
   char rep[64];
   while (now_ms() - a < max_ms && run) {
-    if (ucmd("{\"cmd\":0,\"ret\":1}", 300, rep, sizeof rep) >= 0) {
+    if (ucmd("{\"cmd\":0,\"ret\":1}", 150, rep, sizeof rep) >= 0) {
       L("ENGINE cevap verdi: \"%s\"", rep);
       return 1;
     }
-    usleep(100000);
+    usleep(30000);
   }
   return 0;
 }
@@ -941,15 +942,24 @@ int main(void) {
   apply_theme(0);
   break_reset(BREAK_MINS[g_break_idx]);
 
-  /* 1) ilk kare: motoru beklemeden 3D ana ekrani fade-in ile ciz */
+  /* 1) ilk kareyi hemen ciz, ardindan beklemeden BT/Wi-Fi/CarPlay motorunu (mpp_app)
+        fade-in ile paralel baslat */
   if (fb_init() == 0) {
     int s;
     mode = M_MENU;
     draw_menu();
-    flush_alpha(0);
-    for (s = 1; s <= 8; s++) {
+    flush_alpha(32);
+    tui_init();
+    setenv("LD_LIBRARY_PATH", "/usr/lib/eyesee-mpp", 1);
+    if (chdir("/") != 0)
+      L("chdir fail");
+    {
+      int r = system("mpp_app > /dev/null 2>&1 &");
+      L("mpp_app ilk kareyle paralel baslatildi system()=%d", r);
+    }
+    for (s = 2; s <= 8; s++) {
       flush_alpha((unsigned)(256 * s / 8));
-      usleep(12000);
+      usleep(10000);
     }
     first_frame_ms = now_ms();
     first_frame_up = uptime_s();
@@ -959,34 +969,28 @@ int main(void) {
     return 1;
   }
 
-  /* 2) motor -> UI soketi motordan once hazir olmali (stok UI de oyle yapiyor)
-   */
-  tui_init();
-
-  /* 3) motoru baslat */
-  setenv("LD_LIBRARY_PATH", "/usr/lib/eyesee-mpp", 1);
-  if (chdir("/") != 0)
-    L("chdir fail");
-  {
-    int r = system("mpp_app > /dev/null 2>&1 &");
-    L("mpp_app baslatildi system()=%d", r);
-  }
-
-  /* 4) dokunmatik / tuslar: motor suruculeri yukleyene kadar ana donguda aranir
+  /* 2) dokunmatik / tuslar: motor suruculeri yukleyene kadar ana donguda aranir
    */
   open_inputs();
 
-  /* 5) motor hazir mi */
+  /* 3) motor hazir mi */
   engine_ok = wait_engine(20000);
   engine_ms = now_ms();
   L("ENGINE hazir=%d ms=%ld", engine_ok, engine_ms);
   open_inputs();
   if (engine_ok) {
+    char c94[64];
     for (i = 0; INIT_CMDS[i]; i++) {
-      ucmd(INIT_CMDS[i], 0, NULL, 0);
+      if (strstr(INIT_CMDS[i], "\"cmd\":94")) {
+        snprintf(c94, sizeof c94, "{\"cmd\":94,\"ret\":2,\"juices_mode\":%d}",
+                 g_link_mode ? 1 : 0);
+        ucmd(c94, 0, NULL, 0);
+      } else {
+        ucmd(INIT_CMDS[i], 0, NULL, 0);
+      }
       usleep(1500);
     }
-    L("INIT komutlari gonderildi (%d adet)", i);
+    L("INIT komutlari gonderildi (%d adet, juices_mode=%d)", i, g_link_mode ? 1 : 0);
     g_night_cur = -1;
     apply_theme(1);
     apply_bri(g_bri);
@@ -1111,25 +1115,28 @@ int main(void) {
       r49[0] = 0;
       n49 = ucmd("{\"cmd\":49,\"ret\":1}", 40, r49, sizeof r49);
       if (n49 >= 0) {
-        if (r49[0] == '0') {
+        int v49 = atoi(r49);
+        int cp_ok = ((v49 & 0xF) == 2);
+        int aa_ok = (((v49 >> 4) & 0xF) >= 1);
+        if (v49 == 0) {
           if (g_link_connected) {
             g_link_connected = 0;
             if (mode == M_RIDEPLAY) dirty = 1;
           }
           auto_armed = 1;
           if (mode == M_CARPLAY) {
-            L("AUTO CARPLAY bitti (telefon ayrildi)");
+            L("AUTO LINK bitti (telefon ayrildi)");
             stop_carplay();
           }
-        } else if (r49[0] == '2') {
+        } else if (cp_ok || aa_ok) {
           if (!g_link_connected) {
             g_link_connected = 1;
             if (mode == M_RIDEPLAY) dirty = 1;
           }
           if (g_auto_cp && (mode == M_MENU || mode == M_RIDEPLAY) && auto_armed) {
             auto_armed = 0;
-            L("AUTO LINK baslatiliyor (cmd49=2, mode=%d)", g_link_mode);
-            if (g_link_mode) start_androidauto();
+            L("AUTO LINK baslatiliyor (cmd49=%d, cp=%d, aa=%d)", v49, cp_ok, aa_ok);
+            if (aa_ok) start_androidauto();
             else start_carplay();
           }
         }
@@ -1179,11 +1186,14 @@ int main(void) {
       g_rp_hold = -1;
       cfg_save();
       if (engine_ok) {
-        char c50[48];
+        char c94[64];
+        snprintf(c94, sizeof c94, "{\"cmd\":94,\"ret\":2,\"juices_mode\":%d}",
+                 g_link_mode ? 1 : 0);
+        ucmd(c94, 0, NULL, 0);
+        usleep(2000);
         ucmd("{\"cmd\":56,\"ret\":1}", 0, NULL, 0);
-        snprintf(c50, sizeof c50, "{\"cmd\":50,\"ret\":1,\"value\":%d}",
-                 g_link_mode ? 4 : 3);
-        ucmd(c50, 0, NULL, 0);
+        usleep(2000);
+        ucmd("{\"cmd\":50,\"ret\":1,\"value\":3}", 0, NULL, 0);
       }
       show_toast(g_link_mode ? "Android Auto modu aktif"
                              : "Apple CarPlay modu aktif");
