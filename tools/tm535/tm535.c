@@ -739,12 +739,17 @@ static void stop_carplay(void);
 static void start_link_mode(int jm, const char *tag) {
   long a = now_ms();
   char cmd94[64];
+  char cmd40[128];
   const char *seq[5];
   snprintf(cmd94, sizeof cmd94, "{\"cmd\":94,\"ret\":2,\"juices_mode\":%d}", jm);
+  /* CarPlay: 864x480 YUV | Android Auto: 1280x736 (16-hizali 720p) YUV */
+  snprintf(cmd40, sizeof cmd40,
+           "{\"cmd\":40,\"ret\":2,\"x\":0,\"y\":0,\"win_w\":854,\"win_h\":480,\"img_w\":%d,\"img_h\":%d}",
+           jm ? 1280 : 864, jm ? 736 : 480);
   seq[0] = cmd94;
   seq[1] = "{\"cmd\":56,\"ret\":1}";
   seq[2] = "{\"cmd\":50,\"ret\":1,\"value\":3}";
-  seq[3] = "{\"cmd\":40,\"ret\":2,\"x\":0,\"y\":0,\"win_w\":854,\"win_h\":480,\"img_w\":864,\"img_h\":480}";
+  seq[3] = cmd40;
   seq[4] = "{\"cmd\":51,\"ret\":1}";
   L("%s START (juices_mode=%d)", tag, jm);
   for (int i = 0; i < 5; i++) {
