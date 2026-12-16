@@ -693,20 +693,22 @@ static void draw_splash(void) {
 }
 
 static void start_carplay(void);
+static void start_androidauto(void);
 static void stop_carplay(void);
 
 #include "ui/tm_ui.inc"
 
-static void start_carplay(void) {
+static void start_link_mode(int val, const char *tag) {
   long a = now_ms();
-  static const char *seq[] = {"{\"cmd\":56,\"ret\":1}",
-                              "{\"cmd\":50,\"ret\":1,\"value\":3}",
-                              "{\"cmd\":40,\"ret\":2,\"x\":0,\"y\":0,\"win_w\":"
-                              "854,\"win_h\":480,\"img_w\":864,\"img_h\":480}",
-                              "{\"cmd\":51,\"ret\":1}", NULL};
-  int i;
-  L("CARPLAY START");
-  for (i = 0; seq[i]; i++) {
+  char cmd50[48];
+  const char *seq[4];
+  snprintf(cmd50, sizeof cmd50, "{\"cmd\":50,\"ret\":1,\"value\":%d}", val);
+  seq[0] = "{\"cmd\":56,\"ret\":1}";
+  seq[1] = cmd50;
+  seq[2] = "{\"cmd\":40,\"ret\":2,\"x\":0,\"y\":0,\"win_w\":854,\"win_h\":480,\"img_w\":864,\"img_h\":480}";
+  seq[3] = "{\"cmd\":51,\"ret\":1}";
+  L("%s START", tag);
+  for (int i = 0; i < 4; i++) {
     ucmd(seq[i], 0, NULL, 0);
     usleep(1500);
   }
@@ -714,8 +716,11 @@ static void start_carplay(void) {
   auto_armed = 0;
   mode = M_CARPLAY;
   redraw();
-  L("CARPLAY START komutlari %ld ms, ekran %ld ms", cp_cmd_ms, now_ms() - a);
+  L("%s START komutlari %ld ms, ekran %ld ms", tag, cp_cmd_ms, now_ms() - a);
 }
+
+static void start_carplay(void) { start_link_mode(3, "CARPLAY"); }
+static void start_androidauto(void) { start_link_mode(4, "ANDROID_AUTO"); }
 
 static void stop_carplay(void) {
   L("CARPLAY STOP");
