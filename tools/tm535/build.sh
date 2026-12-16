@@ -9,7 +9,7 @@ OUT="$D/sd"
 mkdir -p "$OUT/tm535"
 
 /home/murat/musl-arm/bin/musl-gcc -O2 -Wall -fno-pie -no-pie -fno-stack-protector \
-	-o "$OUT/tm535/tm535" "$D/tm535.c" -lm
+	-o "$OUT/tm535/tm535" "$D/tm535.c" -lm -ldl -lpthread
 arm-linux-gnueabihf-strip --strip-unneeded "$OUT/tm535/tm535" 2>/dev/null || true
 
 # vfat'ta CRLF betigi bozar: LF'ye zorla

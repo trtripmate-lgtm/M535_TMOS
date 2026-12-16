@@ -26,6 +26,7 @@ enum {
     SUB_LANG,       /* Sistem > Dil */
     SUB_INFO,       /* Sistem > Sistem Bilgisi */
     SUB_UPDATE,     /* Sistem > Yazilim Guncelleme */
+    SUB_WOTA,       /* Sistem > Wi-Fi OTA */
     SUB_SDFMT,      /* Sistem > SD Bicimlendir */
     SUB_RESET       /* Sistem > Fabrika Ayarlari */
 };
@@ -925,6 +926,8 @@ static void draw_sm_section(int bx, int y, int bw, const char *title, const char
     }
 }
 
+#include "tm_wota.inc"
+
 static void draw_sub(void)
 {
     char b[48];
@@ -1088,7 +1091,7 @@ static void draw_sub(void)
         hz_well(44, 102, 62, 62, 16, T.chip);
         icon(&IC_surum_36, 44 + 13, 102 + 13, T.accent);
         ftext(&F_B24, 120, 114, "M535 V3", T.fg);
-        ftext(&F_B18, 120, 144, "TMOS v1.0.8", T.accent_text);
+        ftext(&F_B18, 120, 144, "TMOS v" M535_VER_STR, T.accent_text);
         ftext(&F_B18, 44, 186, "SoC: Allwinner V851S", T.mute);
         ftext(&F_B18, 44, 214, "Ekran: 5\" 854x480", T.mute);
         ftext(&F_B18, 44, 242, "Kamera / GPS: Yok", T.mute);
@@ -1111,12 +1114,16 @@ static void draw_sub(void)
         else snprintf(vb, sizeof vb, "--");
         draw_sm_section(324, 336, 486, "BELLEK (RAM)", vb, g_sm_ram_pct, g_sm_rhist, c_ram, g_sm_on ? (g_sm_ram_pct > 85 ? T.red : T.fg) : T.mute);
     } else if (g_sub == SUB_UPDATE) {
-        int has_upd = (access("/mnt/extsd/usr.upgrade", F_OK) == 0 || access("/mnt/extsd/full_img.upgrade", F_OK) == 0);
+        int has_upd = (access("/mnt/extsd/usr.upgrade", F_OK) == 0);
         draw_topbar("YAZILIM G\xC3\x9CNCELLEME", 1);
-        draw_sub_left(&IC_guncel_36, "G\xC3\xBCncelleme", "SD kart veya OTA", "paketi denetler", has_upd ? "Paket Var" : "G\xC3\xBCncel", 0);
-        rrect(304, 82, 526, 200, 18, T.surface, T.surface2, T.line, 3);
-        ftext(&F_B24, 332, 116, has_upd ? "SD kartta g\xC3\xBCncelleme bulundu" : "SD kartta g\xC3\xBCncelleme paketi yok", T.fg);
-        ftext(&F_B22, 332, 164, "Beklenen: usr.upgrade / full_img.upgrade", T.mute);
+        draw_sub_left(&IC_guncel_36, "G\xC3\xBCncelleme", "Wi-Fi OTA veya", "SD kart ile g\xC3\xBCncelle", "v" M535_VER_STR, 0);
+        tm_card(304, 82, 526, 174, 18, T.surface, has_upd ? T.good : T.line, 3);
+        ftext(&F_B24, 332, 110, has_upd ? "SD kartta usr.upgrade bulundu" : "SD kartta g\xC3\xBCncelleme paketi yok", T.fg);
+        ftext(&F_B22, 332, 152, has_upd ? "Kurmak i\xC3\xA7in bu karta dokunun" : "Beklenen: /mnt/extsd/usr.upgrade", has_upd ? T.good : T.mute);
+        tm_card(304, 274, 526, 84, 18, T.accent, T.accent, 3);
+        ftext_c(&F_B24, 567, 304, "WI-FI OTA (\xC4\xB0NTERNETTEN G\xC3\x9CNCELLE)", T.on_accent);
+    } else if (g_sub == SUB_WOTA) {
+        draw_wota();
     } else if (g_sub == SUB_SDFMT) {
         draw_topbar("SD B\xC4\xB0\xC3\x87\xC4\xB0MLEND\xC4\xB0R", 1);
         draw_sub_left(&IC_sd_28, "SD Bi\xC3\xA7imlendir", "Karttaki t\xC3\xBCm veriler", "silinecektir", "FAT32", 1);
@@ -1355,7 +1362,12 @@ static void handle_touch(int st, int rx, int ry)
         if (st == 0) {
             int i;
             if (inrect(x, y, ST_BACK_R[0], ST_BACK_R[1], ST_BACK_R[2], ST_BACK_R[3])) {
-                if (g_sub == SUB_THEME && g_ds_flow) { g_ds_flow = 0; g_sub = SUB_DASHSEL; }
+                if (g_sub == SUB_WOTA) {
+                    if (g_wota_st == WOTA_ST_DL || g_wota_st == WOTA_ST_FLASH) return;
+                    if (g_wota_st == WOTA_ST_KB) { g_wota_st = WOTA_ST_LIST; dirty = 1; return; }
+                    wota_restore_ap();
+                    g_sub = SUB_UPDATE;
+                } else if (g_sub == SUB_THEME && g_ds_flow) { g_ds_flow = 0; g_sub = SUB_DASHSEL; }
                 else { g_sub = SUB_NONE; mode = M_SETTINGS; }
                 dirty = 1; return;
             }
@@ -1434,6 +1446,21 @@ static void handle_touch(int st, int rx, int ry)
                     if (g_sm_on) sysmon_poll();
                     dirty = 1;
                 }
+            } else if (g_sub == SUB_UPDATE) {
+                if (inrect(x, y, 304, 274, 526, 84)) {
+                    g_sub = SUB_WOTA;
+                    wota_start_thread(wota_scan_thread);
+                    dirty = 1;
+                } else if (inrect(x, y, 304, 82, 526, 174) && access("/mnt/extsd/usr.upgrade", F_OK) == 0) {
+                    if (wota_flash_mtd4("/mnt/extsd/usr.upgrade") == 0) {
+                        sync();
+                        reboot(RB_AUTOBOOT);
+                    } else {
+                        show_toast("SD g\xC3\xBCncelleme hatas\xC4\xB1");
+                    }
+                }
+            } else if (g_sub == SUB_WOTA) {
+                wota_touch(x, y);
             } else if (g_sub == SUB_RESET) {
                 if (inrect(x, y, 304, 286, 526, 72)) {
                     cfg_defaults();
