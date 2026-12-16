@@ -755,7 +755,7 @@ static void touch_event(const struct tev *e) {
         touching = 0;
         handle_touch(0, trx, try_);
       }
-    } else if (p_down) {
+    } else if (p_down && (!touching || g_focus_mode)) {
       touching = 1;
       handle_touch(1, trx, try_);
     } else if (touching && p_dirty) {

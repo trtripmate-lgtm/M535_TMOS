@@ -59,7 +59,8 @@
 
 | İmaj | Ne içerir | Derlendi | Cihaz testi | Not |
 | --- | --- | --- | --- | --- |
-| `Firmwares/M535v1.0.11_usr.upgrade` | v1.0.10 + **Odaklanma Modu uyanma düzeltmesi** (yalnız yeni dokunuş `st == 1` uyandırır; `st == 2` / parmak kaldırma uyandırmaz, `5.836.861 B`, SHA256 `730548B8...`) | evet (`16.12.2026`) | **Flash'tan açıldı ✓** (`mtd_flash`) | Güncel kalıcı imaj + OTA |
+| `Firmwares/M535v1.0.12_usr.upgrade` | v1.0.11 + **2 sn basılı tutma düzeltmesi** (`p_down && (!touching \|\| g_focus_mode)` ile `g_press_ms` sıfırlanmaz, `5.836.861 B`, SHA256 `017511D5...`) | evet (`16.12.2026`) | **Flash'tan açıldı ✓** (`mtd_flash`) | Güncel kalıcı imaj |
+| `Firmwares/M535v1.0.11_usr.upgrade` | v1.0.10 + **Odaklanma Modu uyanma düzeltmesi** (yalnız yeni dokunuş `st == 1` uyandırır; `st == 2` / parmak kaldırma uyandırmaz, `5.836.861 B`, SHA256 `730548B8...`) | evet (`16.12.2026`) | **Flash'tan açıldı ✓** (`mtd_flash`) | Önceki |
 | `Firmwares/M535v1.0.10_usr.upgrade` | v1.0.9 + **SD Biçimlendir açıldı** (`/sbin/mkfs.vfat -F 32`) + **Dil paketleri tamamlandı** (`TM_LANG_N = 813`, 22 yeni çeviri × 9 dil, `5.836.861 B`, SHA256 `2E9492E7...`) | evet (`16.12.2026`) | **Flash'tan açıldı ✓** (`mtd_flash`) | Cihazda kurulu sürüm |
 | `Firmwares/M535v1.0.9_usr.upgrade` | v1.0.8 + **Wi-Fi OTA istemcisi (`tm_wota.inc`)** + QWERTY klavye + OpenSSL 1.1 (`libssl.so.1.1`) + `/dev/mtd4` canlı flashlama + `trtripmate-lgtm/OTA` (`m535/latest.json` + GitHub Release `M535v1.0.9`, `5.832.765 B`, SHA256 `5EC1AD60...`) | evet (`16.12.2026`) | **Flash'tan açıldı ✓** (`mtd_flash`) | Önceki |
 | `Firmwares/M535v1.0.8_usr.upgrade` | v1.0.7 + **Odak modu uyanma düzeltmesi** (`p_down` ESD reset sonrası da tetiklenir; `350 ms` sonra her dokunuş/tuş uyandırır) + **Sürüş > TPMS aç/kapa (varsayılan Kapalı)** + **TPMS açıkken TM Kokpit'te Mola ve TPMS ayrı seçenekli** (`5.820.477 B`, SHA256 `AA569F67...`) | evet (`16.12.2026`) | **Flash'tan açıldı ✓** (`mtd_flash`) | Önceki |
