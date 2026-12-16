@@ -452,6 +452,43 @@ static void flush_alpha(unsigned alpha) {
 
 static void flush(void) { flush_alpha(256); }
 
+/* Kismi (dirty-rect) framebuffer guncelleme: sadece degisen dikdortgeni aktif
+   ekran tamponuna yazar (tam ekran 854x480 rotasyon ve FBIOPAN_DISPLAY yok). */
+static void flush_rect(int rx, int ry, int rw, int rh) {
+  uint32_t *dst;
+  int xx, yy;
+  if (!fbmem || rw <= 0 || rh <= 0)
+    return;
+  if (rx < 0) { rw += rx; rx = 0; }
+  if (ry < 0) { rh += ry; ry = 0; }
+  if (rx + rw > CW) rw = CW - rx;
+  if (ry + rh > CH) rh = CH - ry;
+  if (rw <= 0 || rh <= 0)
+    return;
+  dst = fbmem + (size_t)curbuf * fbh * fbstride_px;
+  if (fbw == CW && fbh == CH) {
+    for (yy = ry; yy < ry + rh; yy++)
+      memcpy(dst + (size_t)yy * fbstride_px + rx,
+             cv + (size_t)yy * CW + rx, (size_t)rw * 4);
+  } else if (!rot_ccw) {
+    int x0 = CH - ry - rh;
+    int x1 = CH - ry;
+    for (yy = rx; yy < rx + rw; yy++) {
+      uint32_t *d = dst + (size_t)yy * fbstride_px;
+      for (xx = x0; xx < x1; xx++)
+        d[xx] = cv[(size_t)(CH - 1 - xx) * CW + yy];
+    }
+  } else {
+    int y0 = CW - rx - rw;
+    int y1 = CW - rx;
+    for (yy = y0; yy < y1; yy++) {
+      uint32_t *d = dst + (size_t)yy * fbstride_px;
+      for (xx = ry; xx < ry + rh; xx++)
+        d[xx] = cv[(size_t)xx * CW + (CW - 1 - yy)];
+    }
+  }
+}
+
 /* ---------------------------------------------------------------- UDP motor */
 static int ucmd(const char *json, int wait_ms, char *rep, int repsz) {
   struct sockaddr_in a;
@@ -1065,6 +1102,10 @@ int main(void) {
       g_toast[0] = 0;
       g_toast_bri = -1;
       dirty = 1;
+    }
+    if (mode == M_CARPLAY && g_nd_dirty && !g_focus_mode) {
+      carplay_notch_update(g_nd_old_cx);
+      g_nd_dirty = 0;
     }
     if (dirty && !g_focus_mode && mode != M_CARPLAY &&
         now_ms() - last_redraw >= 33)

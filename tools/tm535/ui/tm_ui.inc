@@ -413,6 +413,8 @@ static void break_reset(int mins)
     }
 }
 
+static int g_nd_on, g_nd_drag, g_nd_x0, g_nd_cx0, g_nd_dirty, g_nd_old_cx;
+
 static void break_poll(void)
 {
     int mins = BREAK_MINS[g_break_idx];
@@ -438,7 +440,11 @@ static void break_poll(void)
         int rmin = (int)((rem + 59999L) / 60000L);
         if (rmin != g_break_rem_min) {
             g_break_rem_min = rmin;
-            if (mode == M_MENU || mode == M_CARPLAY) dirty = 1;
+            if (mode == M_MENU) dirty = 1;
+            else if (mode == M_CARPLAY) {
+                if (!g_nd_dirty) g_nd_old_cx = g_notch_cx;
+                g_nd_dirty = 1;
+            }
         }
     }
 }
@@ -1650,8 +1656,6 @@ static void draw_break_modal(void)
 #define NOTCH_FR 12
 #define NOTCH_X  (g_notch_cx - NOTCH_W / 2)
 
-static int g_nd_on, g_nd_drag, g_nd_x0, g_nd_cx0;
-
 static int notch_clamp(int cx)
 {
     int lo = NOTCH_W / 2 + NOTCH_FR, hi = CW - NOTCH_W / 2 - NOTCH_FR;
@@ -1660,10 +1664,9 @@ static int notch_clamp(int cx)
     return cx;
 }
 
-static void draw_carplay(void)
+static void draw_carplay_notch(void)
 {
     int show_tpms = (g_tpms_enabled && g_cockpit_tpms);
-    rect(0, 0, CW, CH, C_CLEAR);
     /* TM Kokpit: iPhone X tarzi, saga/sola suruklenebilir, tiklayinca ana menuye doner */
     if (g_cockpit_mola || show_tpms) {
         const uint32_t BG = 0xFF07090Cu;
@@ -1713,6 +1716,31 @@ static void draw_carplay(void)
             ftext(&F_B22, sx + 40, 8, "-- bar", 0xFFFFFFFFu);
         }
     }
+}
+
+static void draw_carplay(void)
+{
+    rect(0, 0, CW, CH, C_CLEAR);
+    draw_carplay_notch();
+}
+
+/* Sadece eski ve yeni centik araligini temizleyip yeniden cizer + kismi flush */
+static void carplay_notch_update(int old_cx)
+{
+    int nw = NOTCH_W;
+    int ox = old_cx - nw / 2, nx = g_notch_cx - nw / 2;
+    int x0, x1;
+    if (ox < NOTCH_FR) ox = NOTCH_FR;
+    if (ox + nw > CW - NOTCH_FR) ox = CW - NOTCH_FR - nw;
+    if (nx < NOTCH_FR) nx = NOTCH_FR;
+    if (nx + nw > CW - NOTCH_FR) nx = CW - NOTCH_FR - nw;
+    x0 = (ox < nx ? ox : nx) - NOTCH_FR - 2;
+    x1 = (ox > nx ? ox : nx) + nw + NOTCH_FR + 2;
+    if (x0 < 0) x0 = 0;
+    if (x1 > CW) x1 = CW;
+    rect(x0, 0, x1 - x0, NOTCH_H + 4, C_CLEAR);
+    draw_carplay_notch();
+    flush_rect(x0, 0, x1 - x0, NOTCH_H + 4);
 }
 
 static void redraw(void)
@@ -2038,14 +2066,22 @@ static void handle_touch(int st, int rx, int ry)
                     if (!g_nd_drag && (dx > 14 || dx < -14)) g_nd_drag = 1;
                     if (g_nd_drag) {
                         int n = notch_clamp(g_nd_cx0 + dx);
-                        if (n != g_notch_cx) { g_notch_cx = n; redraw(); }
+                        if (n != g_notch_cx) {
+                            if (!g_nd_dirty) g_nd_old_cx = g_notch_cx;
+                            g_notch_cx = n;
+                            g_nd_dirty = 1;
+                        }
                     }
                     return;
                 }
                 if (st == 0) {
                     int was_drag = g_nd_drag;
                     g_nd_on = 0; g_nd_drag = 0;
-                    if (was_drag) { cfg_save(); redraw(); }
+                    if (was_drag) {
+                        cfg_save();
+                        if (!g_nd_dirty) g_nd_old_cx = g_notch_cx;
+                        g_nd_dirty = 1;
+                    }
                     else { stop_carplay(); }
                     return;
                 }
