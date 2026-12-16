@@ -59,7 +59,8 @@
 
 | İmaj | Ne içerir | Derlendi | Cihaz testi | Not |
 | --- | --- | --- | --- | --- |
-| `Firmwares/M535v1.0.19_usr.upgrade` | v1.0.18 + **Ride Play ikon arkasındaki dairesel koyu zemin (`hz_disc_rad`) kaldırıldı** (`5.840.957 B`, SHA256 `0B58A84A...`) | evet (`16.12.2026`) | **Flash'tan açıldı ✓** (`mtd_flash`) | Güncel kalıcı imaj |
+| `Firmwares/M535v1.0.20_usr.upgrade` | v1.0.19 + **Premium görsel yükseltme:** 3 katmanlı yumuşak gölge + üst cam parlaması, cam efektli yüzen alt dock & üst durum kapsülü, gerçek **Apple / Android Auto / Odak** vektör ikonları + `F_B14` mikro tipografi (`5.853.245 B`, SHA256 `05017FA9...`) | evet (`16.12.2026`) | **Flash'tan açıldı ✓** (`mtd_flash`) | Güncel kalıcı imaj |
+| `Firmwares/M535v1.0.19_usr.upgrade` | v1.0.18 + **Ride Play ikon arkasındaki dairesel koyu zemin (`hz_disc_rad`) kaldırıldı** (`5.840.957 B`, SHA256 `0B58A84A...`) | evet (`16.12.2026`) | **Flash'tan açıldı ✓** (`mtd_flash`) | Önceki |
 | `Firmwares/M535v1.0.18_usr.upgrade` | v1.0.17 + **M669 tarzı 2 sn basılı tutarak CarPlay/Android Auto mod geçişi + bağlantı bekleme + `cmd:49=2` gelince otomatik yansıtma** (`5.840.957 B`, SHA256 `EBB0CDB2...`) | evet (`16.12.2026`) | **Flash'tan açıldı ✓** (`mtd_flash`) | Önceki |
 | `Firmwares/M535v1.0.17_usr.upgrade` | v1.0.16 + **Ride Play seçim ekranı (`M_RIDEPLAY`: Apple CarPlay / Android Auto + canlı `bt_conf.ini` BT Adı & `carplay.ini` Cihaz ID)** + **90 dk fabrika mola ayarı** + **%20 büyütülmüş geri butonu (`84x58`)** (`5.840.957 B`, SHA256 `23D7B5BB...`) | evet (`16.12.2026`) | **Flash'tan açıldı ✓** (`mtd_flash`) | Önceki |
 | `Firmwares/M535v1.0.16_usr.upgrade` | v1.0.15 + **7 dokulu M669 teması** (`Hibrit`, `Klasik`, `Sport HUD`, `Karbon`, `Kronograf`, `Enstrüman`, `Blok` — karbon fiber örgü, teknik ızgara, yarış şeritleri + `1/7..7/7` 3D önizleme, `5.836.861 B`, SHA256 `4D255AAF...`) | evet (`16.12.2026`) | **Flash'tan açıldı ✓** (`mtd_flash`) | Önceki |

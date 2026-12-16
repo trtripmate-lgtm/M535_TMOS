@@ -488,9 +488,9 @@ static void tm_shadow(int x, int y, int w, int h, int r)
 {
     int L, py, px;
     uint32_t scol = T.night ? 0xFF000000u : 0xFF1A2230u;
-    for (L = 0; L < 2; L++) {
-        int oy = T.night ? (L == 0 ? 6 : 3) : (L == 0 ? 5 : 2);
-        int a  = T.night ? (L == 0 ? 60 : 95) : (L == 0 ? 24 : 38);
+    for (L = 0; L < 3; L++) {
+        int oy = T.night ? (L == 0 ? 9 : (L == 1 ? 5 : 2)) : (L == 0 ? 7 : (L == 1 ? 4 : 2));
+        int a  = T.night ? (L == 0 ? 32 : (L == 1 ? 64 : 105)) : (L == 0 ? 14 : (L == 1 ? 26 : 42));
         float Y0 = (float)(y + oy), Y1 = (float)(y + oy + h);
         for (py = y + h - r; py < (int)Y1 + 1; py++) {
             if (py < 0 || py >= CH) continue;
@@ -551,9 +551,10 @@ static void tm_card(int x, int y, int w, int h, int r, uint32_t fill, uint32_t b
             if (x0 < 0) x0 = 0;
             if (x1 > CW) x1 = CW;
             uint32_t *row = cv + (size_t)yy * CW;
+            int sheen = (j < (h * 3) / 10) ? (((h * 3) / 10 - j) * (T.night ? 14 : 18)) / ((h * 3) / 10 + 1) : 0;
             for (i = x0; i < x1; i++) {
                 uint32_t p = row[i];
-                int rr = (int)((p >> 16) & 255) + d, gg = (int)((p >> 8) & 255) + d, bb = (int)(p & 255) + d;
+                int rr = (int)((p >> 16) & 255) + d + sheen, gg = (int)((p >> 8) & 255) + d + sheen, bb = (int)(p & 255) + d + sheen;
                 if (rr < 0) rr = 0; else if (rr > 255) rr = 255;
                 if (gg < 0) gg = 0; else if (gg > 255) gg = 255;
                 if (bb < 0) bb = 0; else if (bb > 255) bb = 255;
@@ -668,9 +669,10 @@ static void draw_topbar(const char *title, int back_btn)
     } else {
         time_t tt = time(NULL);
         struct tm *tmv = localtime(&tt);
-        icon(&IC_sdyok_28, 24, 16, T.accent);
-        icon(&IC_wifi_28, 60, 16, engine_ok ? T.good : T.mute);
-        icon(&IC_bt_28, 96, 16, engine_ok ? T.good : T.mute);
+        hz_well(18, 12, 118, 38, 19, T.surface);
+        icon(&IC_sdyok_28, 28, 17, T.accent);
+        icon(&IC_wifi_28, 63, 17, engine_ok ? T.good : T.mute);
+        icon(&IC_bt_28, 98, 17, engine_ok ? T.good : T.mute);
         snprintf(b, sizeof b, "%02d:%02d", tmv->tm_hour, tmv->tm_min);
         clock_min = tmv->tm_hour * 60 + tmv->tm_min;
         ftext_c(&F_S46, CW / 2, 6, b, T.fg);
@@ -696,16 +698,17 @@ static void dock_btn(int id, const ui_icon_t *ic, const char *lbl, int accent_fi
     int p = (press == id);
     uint32_t fill = accent_fill ? T.accent : (p ? T.surface2 : T.surface);
     uint32_t br   = accent_fill ? T.accent : (p ? T.accent : T.line);
-    const ui_font_t *f = (ftext_w(&F_B22, lbl) > r[2] - 28 - ic->w) ? &F_B18 : &F_B22;
-    tm_card(r[0], r[1], r[2], r[3], 18, fill, br, 3);
-    icon(ic, r[0] + 14, r[1] + (r[3] - ic->h) / 2, accent_fill ? T.on_accent : T.accent);
-    ftext(f, r[0] + 14 + ic->w + 8, r[1] + (r[3] - f->size) / 2 - 1, lbl, accent_fill ? T.on_accent : T.fg);
+    const ui_font_t *f = &F_B18;
+    tm_card(r[0], r[1], r[2], r[3], 15, fill, br, accent_fill ? 2 : 2);
+    icon(ic, r[0] + 12, r[1] + (r[3] - ic->h) / 2, accent_fill ? T.on_accent : T.accent);
+    ftext(f, r[0] + 12 + ic->w + 6, r[1] + (r[3] - f->size) / 2 - 1, lbl, accent_fill ? T.on_accent : T.fg);
 }
 
 static void draw_home_dock(void)
 {
-    int dy = 396, dh = 66, gap = 10, x0 = 24;
-    int w1 = 154, w2 = 154, w3 = 138, w4 = 178, w5 = 142; /* toplam 766 + 40 = 806 */
+    int dy = 407, dh = 54, gap = 8, x0 = 26;
+    int w1 = 152, w2 = 152, w3 = 136, w4 = 182, w5 = 148; /* toplam 770 + 32 = 802 */
+    tm_card(18, 400, 818, 68, 20, hz_shade(T.bg, T.night ? 7 : -6), T.line, 2);
     HR[H_BRI][0]   = x0; HR[H_BRI][1] = dy; HR[H_BRI][2] = w1; HR[H_BRI][3] = dh;
     HR[H_MODE][0]  = x0 + w1 + gap; HR[H_MODE][1] = dy; HR[H_MODE][2] = w2; HR[H_MODE][3] = dh;
     HR[H_FOCUS][0] = HR[H_MODE][0] + w2 + gap; HR[H_FOCUS][1] = dy; HR[H_FOCUS][2] = w3; HR[H_FOCUS][3] = dh;
@@ -717,7 +720,7 @@ static void draw_home_dock(void)
     dock_btn(H_BRI,   &IC_gunduz_36, bri_lbl, 0);
     dock_btn(H_MODE,  T.night ? &IC_gece_36 : &IC_gunduz_36,
              TR(g_theme_mode == 0 ? "Otomatik" : (g_theme_mode == 1 ? "Gece" : "G\xC3\xBCnd\xC3\xBCz")), 0);
-    dock_btn(H_FOCUS, &IC_hedef_36, TR("ODAK"), 0);
+    dock_btn(H_FOCUS, &IC_odak_36, TR("ODAK"), 0);
     dock_btn(H_CP,    &IC_carplay_48, "RIDE PLAY", 1);
     dock_btn(H_SET,   &IC_ayar_36, TR("AYARLAR"), 0);
 }
@@ -1064,28 +1067,35 @@ static void draw_rideplay(void)
 
     /* Sol kart: Apple CarPlay */
     tm_card(24, 86, 394, 250, 22, T.surface, cp_act ? T.accent : ((g_rp_hold == 0) ? T.fg : T.line), 3);
-    hz_well(181, 124, 80, 80, 20, T.chip);
-    icon(&IC_carplay_48, 197, 140, cp_act ? T.accent : T.mute);
-    if (cp_act) icon(&IC_check_24, 384, 102, T.accent);
-    ftext_c(&F_B34, 221, 218, "Apple CarPlay", T.fg);
-    ftext_c(&F_B18, 221, 266, cp_act ? (g_link_connected ? "Ba\xC4\x9Fl\xC4\xB1! Yans\xC4\xB1tmak i\xC3\xA7in dokunun" : "Aktif \xC2\xB7 Ba\xC4\x9Flant\xC4\xB1 bekleniyor...") : "Ge\xC3\xA7mek i\xC3\xA7in 2 sn bas\xC4\xB1l\xC4\xB1 tutun", cp_act ? T.accent_text : T.mute);
-    ftext_c(&F_B18, 221, 296, cp_act ? "Kablosuz iPhone ba\xC4\x9Flant\xC4\xB1s\xC4\xB1" : "Beklemede", T.mute);
+    hz_well(181, 118, 80, 80, 20, T.chip);
+    icon(&IC_apple_48, 197, 134, cp_act ? T.accent : T.mute);
+    if (cp_act) {
+        rrect(286, 98, 116, 26, 13, T.accent, T.accent, 0, 0);
+        ftext_c(&F_B14, 344, 104, g_link_connected ? "BA\xC4\x9ELI" : "AKT\xC4\xB0" "F", T.on_accent);
+    }
+    ftext_c(&F_B34, 221, 212, "Apple CarPlay", T.fg);
+    ftext_c(&F_B18, 221, 262, cp_act ? (g_link_connected ? "Yans\xC4\xB1tmak i\xC3\xA7in dokunun" : "Ba\xC4\x9Flant\xC4\xB1 bekleniyor...") : "Ge\xC3\xA7mek i\xC3\xA7in 2 sn bas\xC4\xB1l\xC4\xB1 tutun", cp_act ? T.accent_text : T.mute);
+    ftext_c(&F_B14, 221, 296, cp_act ? "KABLOSUZ IPHONE BA\xC4\x9ELANTISI" : "BEKLEMEDE", T.mute);
 
     /* Sag kart: Android Auto */
     tm_card(436, 86, 394, 250, 22, T.surface, aa_act ? T.good : ((g_rp_hold == 1) ? T.fg : T.line), 3);
-    hz_well(593, 124, 80, 80, 20, T.chip);
-    icon(&IC_carplay_48, 609, 140, aa_act ? T.good : T.mute);
-    if (aa_act) icon(&IC_check_24, 796, 102, T.good);
-    ftext_c(&F_B34, 633, 218, "Android Auto", T.fg);
-    ftext_c(&F_B18, 633, 266, aa_act ? (g_link_connected ? "Ba\xC4\x9Fl\xC4\xB1! Yans\xC4\xB1tmak i\xC3\xA7in dokunun" : "Aktif \xC2\xB7 Ba\xC4\x9Flant\xC4\xB1 bekleniyor...") : "Ge\xC3\xA7mek i\xC3\xA7in 2 sn bas\xC4\xB1l\xC4\xB1 tutun", aa_act ? T.good : T.mute);
-    ftext_c(&F_B18, 633, 296, aa_act ? "Kablosuz Android ba\xC4\x9Flant\xC4\xB1s\xC4\xB1" : "Beklemede", T.mute);
+    hz_well(593, 118, 80, 80, 20, T.chip);
+    icon(&IC_android_48, 609, 134, aa_act ? T.good : T.mute);
+    if (aa_act) {
+        rrect(698, 98, 116, 26, 13, T.good, T.good, 0, 0);
+        ftext_c(&F_B14, 756, 104, g_link_connected ? "BA\xC4\x9ELI" : "AKT\xC4\xB0" "F", 0xFF061018u);
+    }
+    ftext_c(&F_B34, 633, 212, "Android Auto", T.fg);
+    ftext_c(&F_B18, 633, 262, aa_act ? (g_link_connected ? "Yans\xC4\xB1tmak i\xC3\xA7in dokunun" : "Ba\xC4\x9Flant\xC4\xB1 bekleniyor...") : "Ge\xC3\xA7mek i\xC3\xA7in 2 sn bas\xC4\xB1l\xC4\xB1 tutun", aa_act ? T.good : T.mute);
+    ftext_c(&F_B14, 633, 296, aa_act ? "KABLOSUZ ANDROID BA\xC4\x9ELANTISI" : "BEKLEMEDE", T.mute);
 
     /* Alt bilgi karti: BT Adi + Device ID */
     tm_card(24, 354, 806, 108, 18, T.surface, T.line, 3);
-    snprintf(b, sizeof b, "Bluetooth Ad\xC4\xB1: %s", bt_name);
-    ftext(&F_B24, 48, 374, b, T.fg);
-    snprintf(b, sizeof b, "Cihaz ID: %s   |   Wi-Fi: 192.168.169.1", dev_id);
-    ftext(&F_B22, 48, 414, b, T.accent_text);
+    ftext(&F_B14, 48, 368, "BLUETOOTH ADI", T.mute);
+    ftext(&F_B24, 48, 388, bt_name, T.fg);
+    ftext(&F_B14, 440, 368, "C\xC4\xB0HAZ ID  \xC2\xB7  WI-FI AP", T.mute);
+    snprintf(b, sizeof b, "%s  \xC2\xB7  192.168.169.1", dev_id);
+    ftext(&F_B22, 440, 390, b, T.accent_text);
     draw_toast();
 }
 
@@ -1109,7 +1119,7 @@ static void draw_settings(void)
         stile(2, &IC_gece_36, TR("Gece Modu"), b, 0);
         stile(3, &IC_hedef_36, TR("K\xC4\xB1sayol Tu\xC5\x9Fu"), TR(g_float_btn ? "A\xC3\xA7\xC4\xB1k" : "Kapal\xC4\xB1"), g_float_btn);
         stile(4, &IC_mola_30, TR("TM Kokpit"), TR((g_cockpit_mola || (g_tpms_enabled && g_cockpit_tpms)) ? "A\xC3\xA7\xC4\xB1k" : "Kapal\xC4\xB1"), g_cockpit_mola || (g_tpms_enabled && g_cockpit_tpms));
-        stile(5, &IC_hedef_36, TR("Odaklanma Modu"), TR(g_focus_enabled ? "A\xC3\xA7\xC4\xB1k" : "Kapal\xC4\xB1"), g_focus_enabled);
+        stile(5, &IC_odak_36, TR("Odaklanma Modu"), TR(g_focus_enabled ? "A\xC3\xA7\xC4\xB1k" : "Kapal\xC4\xB1"), g_focus_enabled);
     } else if (g_set_tab == 1) {
         if (BREAK_MINS[g_break_idx] == 0) snprintf(b, sizeof b, "%s", TR("Kapal\xC4\xB1"));
         else snprintf(b, sizeof b, "%d dk", BREAK_MINS[g_break_idx]);
@@ -1284,7 +1294,7 @@ static void draw_sub(void)
         draw_opt_card(576, 82, 254, 180, "Kapal\xC4\xB1", "Tam ekran CarPlay", g_float_btn == 0);
     } else if (g_sub == SUB_FOCUS) {
         draw_topbar(TR("ODAKLANMA MODU"), 1);
-        draw_sub_left(&IC_hedef_36, TR("Odaklanma Modu"), "Ana ekranda ODAK", "tu\xC5\x9Funa 2 sn bas\xC4\xB1l\xC4\xB1 tut", g_focus_enabled ? TR("A\xC3\xA7\xC4\xB1k") : TR("Kapal\xC4\xB1"), 0);
+        draw_sub_left(&IC_odak_36, TR("Odaklanma Modu"), "Ana ekranda ODAK", "tu\xC5\x9Funa 2 sn bas\xC4\xB1l\xC4\xB1 tut", g_focus_enabled ? TR("A\xC3\xA7\xC4\xB1k") : TR("Kapal\xC4\xB1"), 0);
         draw_opt_card(304, 82, 254, 160, "A\xC3\xA7\xC4\xB1k", "2 sn bas\xC4\xB1l\xC4\xB1 tutma aktif", g_focus_enabled == 1);
         draw_opt_card(576, 82, 254, 160, "Kapal\xC4\xB1", "Devre d\xC4\xB1\xC5\x9F\xC4\xB1", g_focus_enabled == 0);
         tm_card(304, 266, 526, 72, 18, T.accent, T.accent, 3);
@@ -1357,12 +1367,12 @@ static void draw_sub(void)
         ftext(&F_B18, 120, 144, "TMOS v" M535_VER_STR, T.accent_text);
         ftext(&F_B18, 44, 186, "SoC: Allwinner V851S", T.mute);
         {
-            char bt_n[64], dev_i[64];
+            char bt_n[36], dev_i[36];
             read_bt_device_info(bt_n, sizeof bt_n, dev_i, sizeof dev_i);
             snprintf(b, sizeof b, "BT: %s", bt_n);
-            ftext(&F_B18, 44, 214, b, T.mute);
+            ftext(&F_B14, 44, 214, b, T.mute);
             snprintf(b, sizeof b, "ID: %s", dev_i);
-            ftext(&F_B18, 44, 242, b, T.mute);
+            ftext(&F_B14, 44, 240, b, T.mute);
         }
         snprintf(b, sizeof b, "\xC3\x87" "al\xC4\xB1\xC5\x9Fma: %02d:%02d:%02d", uh, um, us);
         ftext(&F_B18, 44, 280, b, T.fg);
