@@ -1,7 +1,7 @@
 # 20 — M535 (Ride Play Basic V3) TMOS Handoff ve Teknik Başvuru Rehberi
 
 > **Amaç:** Bu belge, projeyi devralacak herhangi bir mühendis veya yapay zeka ajanının sıfırdan bağlam aramadan **derleme, varlık (font/ikon) üretimi, SquashFS imaj paketleme, ADB/MTD4 flashlama, Wi-Fi OTA yayını, UI tasarım şablonları ve protokol ayrıntılarını** eksiksiz uygulayabilmesi için tek kaynak (Single Source of Truth) olarak hazırlanmıştır.
-> **Son güncelleme:** 16 Aralık 2026 — Aktif sürüm: **`v1.0.28`** (`Firmwares/M535v1.0.28_usr.upgrade`).
+> **Son güncelleme:** 16 Aralık 2026 — Aktif sürüm: **`v1.0.29`** (`Firmwares/M535v1.0.29_usr.upgrade`).
 
 ---
 

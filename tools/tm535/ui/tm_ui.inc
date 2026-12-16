@@ -290,6 +290,11 @@ static int night_now(void)
     return night_window_now();
 }
 
+#define FB_R     30
+#define FB_DEF_X 815
+#define FB_DEF_Y 103
+static int g_fb_x = FB_DEF_X, g_fb_y = FB_DEF_Y;
+
 static void cfg_defaults(void)
 {
     g_dash = 0; g_theme_color = 0; g_theme_mode = 0; g_bri = 80;
@@ -297,6 +302,7 @@ static void cfg_defaults(void)
     g_float_btn = 1; g_cockpit_mola = 1; g_focus_enabled = 1;
     g_tpms_enabled = 0; g_cockpit_tpms = 0; g_link_mode = 0;
     g_notch_cx = CW / 2; g_break_idx = 4; g_lang = 0; g_auto_cp = 1;
+    g_fb_x = FB_DEF_X; g_fb_y = FB_DEF_Y;
 }
 
 static void cfg_load(void)
@@ -304,9 +310,9 @@ static void cfg_load(void)
     FILE *f = fopen("/mnt/UDISK/tm_cfg", "re");
     if (!f) f = fopen("/tmp/tm_cfg", "re");
     if (f) {
-        int d = 0, c = 0, m = 0, b = 80, ns = 1200, ne = 420, nb = 40, fb = 1, cm = 1, br = 3, lg2 = 0, ac = 1, nx = CW / 2, fe = 1, te = 0, ct = 0, lm = 0;
-        int n = fscanf(f, "TM535_V2 %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d",
-                       &d, &c, &m, &b, &ns, &ne, &nb, &fb, &cm, &br, &lg2, &ac, &nx, &fe, &te, &ct, &lm);
+        int d = 0, c = 0, m = 0, b = 80, ns = 1200, ne = 420, nb = 40, fb = 1, cm = 1, br = 3, lg2 = 0, ac = 1, nx = CW / 2, fe = 1, te = 0, ct = 0, lm = 0, fbx = FB_DEF_X, fby = FB_DEF_Y;
+        int n = fscanf(f, "TM535_V2 %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d",
+                       &d, &c, &m, &b, &ns, &ne, &nb, &fb, &cm, &br, &lg2, &ac, &nx, &fe, &te, &ct, &lm, &fbx, &fby);
         if (n >= 13) {
             if (d >= 0 && d < M535_DASH_CNT) g_dash = d;
             if (c >= 0 && c < TM_THEME_COLORS) g_theme_color = c;
@@ -325,6 +331,10 @@ static void cfg_load(void)
             if (n >= 15) g_tpms_enabled = te ? 1 : 0;
             if (n >= 16) g_cockpit_tpms = ct ? 1 : 0;
             if (n >= 17) g_link_mode = lm ? 1 : 0;
+            if (n >= 19) {
+                if (fbx >= FB_R + 6 && fbx <= CW - FB_R - 6) g_fb_x = fbx;
+                if (fby >= 64 && fby <= CH - FB_R - 6) g_fb_y = fby;
+            }
         }
         fclose(f);
     }
@@ -335,11 +345,11 @@ static void cfg_save(void)
     FILE *f = fopen("/mnt/UDISK/tm_cfg", "we");
     if (!f) f = fopen("/tmp/tm_cfg", "we");
     if (f) {
-        fprintf(f, "TM535_V2 %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\n",
+        fprintf(f, "TM535_V2 %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\n",
                 g_dash, g_theme_color, g_theme_mode, g_bri,
                 g_night_start, g_night_end, g_night_bri,
                 g_float_btn, g_cockpit_mola, g_break_idx, g_lang, g_auto_cp, g_notch_cx, g_focus_enabled,
-                g_tpms_enabled, g_cockpit_tpms, g_link_mode);
+                g_tpms_enabled, g_cockpit_tpms, g_link_mode, g_fb_x, g_fb_y);
         fflush(f);
         fsync(fileno(f));
         fclose(f);
@@ -1720,8 +1730,6 @@ static void draw_carplay_notch(void)
     }
 }
 
-#define FB_R 30
-static int g_fb_x = CW - 48, g_fb_y = CH - 56;
 static int g_fb_on, g_fb_drag, g_fb_x0, g_fb_y0, g_fb_bx0, g_fb_by0;
 static int g_fb_dirty, g_fb_old_x, g_fb_old_y;
 
@@ -2185,6 +2193,7 @@ static void handle_touch(int st, int rx, int ry)
                     int was_drag = g_fb_drag;
                     g_fb_on = 0; g_fb_drag = 0;
                     if (was_drag) {
+                        cfg_save();
                         if (!g_fb_dirty) { g_fb_old_x = g_fb_x; g_fb_old_y = g_fb_y; }
                         g_fb_dirty = 1;
                     } else {
