@@ -48,10 +48,10 @@ static const uint32_t THEME_SWATCH[TM_THEME_COLORS] = {
     0xFFFFD60Au, 0xFF3D8BFFu, 0xFF14D6B4u, 0xFFB6F23Cu, 0xFFC9D2DEu, 0xFFD98A55u
 };
 static const char * const MODE_NAMES[3] = { "Otomatik", "Hep Gece", "Hep G\xC3\xBCnd\xC3\xBCz" };
-#define M535_DASH_CNT 12
+#define M535_DASH_CNT 13
 static const char * const DASH_NAMES[M535_DASH_CNT] = {
     "Ufuk", "Lamba Saat", "Otoyol", "Motorsport", "Teknik \xC3\x87" "izim",
-    "Hibrit", "Klasik", "Sport HUD", "Karbon", "Kronograf", "Enstr\xC3\xBCman", "Blok"
+    "Hibrit", "Klasik", "Sport HUD", "Karbon", "Kronograf", "Enstr\xC3\xBCman", "Blok", "Old School"
 };
 static const char * const DASH_DESC[M535_DASH_CNT]  = {
     "Alaca karanl\xC4\xB1k / Sabah da\xC4\x9F ufku & buzlu cam",
@@ -65,7 +65,8 @@ static const char * const DASH_DESC[M535_DASH_CNT]  = {
     "Karbon fiber \xC3\xB6rg\xC3\xBC kokpit dokusu",
     "\xC3\x87ift dairesel kronograf kadran",
     "Teknik \xC4\xB1zgaral\xC4\xB1 enstr\xC3\xBCman paneli",
-    "Y\xC3\xBCksek kontrastl\xC4\xB1 3D bento bloklar"
+    "Y\xC3\xBCksek kontrastl\xC4\xB1 3D bento bloklar",
+    "Klasik 3D t\xC3\xBCnel & perspektif kanatlar (Gece/G\xC3\xBCnd\xC3\xBCz)"
 };
 static const int BREAK_MINS[6] = { 0, 30, 45, 60, 90, 120 };
 
@@ -1439,10 +1440,155 @@ static void draw_menu_v3(int style)
     }
 }
 
+/* 12: Old School — Orijinal V3 3D tunel + perspektif kanatlar (Gece & Gunduz) */
+static void draw_os_wing(int x0, int w, int y_outer, int y_inner, int h_outer, int h_inner,
+                         int right_side, uint32_t c_top, uint32_t c_bot, uint32_t c_br, uint32_t c_grid)
+{
+    int xx, yy;
+    for (xx = 0; xx < w; xx++) {
+        int t = right_side ? (w - 1 - xx) : xx;
+        int yt = y_outer + (y_inner - y_outer) * t / (w - 1);
+        int ht = h_outer + (h_inner - h_outer) * t / (w - 1);
+        int yb = yt + ht - 1;
+        for (yy = yt; yy <= yb; yy++) {
+            int gy = (ht > 1) ? (yy - yt) * 255 / (ht - 1) : 0;
+            uint32_t col = mix(c_top, c_bot, gy);
+            /* Kenar cercevesi (2 px) */
+            if (xx < 2 || xx >= w - 2 || yy - yt < 2 || yb - yy < 2) {
+                col = c_br;
+            } else if (((xx % 12) == 0 && (yy % 12) == 0) || (xx > w / 2 && ((xx + yy) % 18 == 0))) {
+                col = mix(col, c_grid, 48);
+            }
+            px_blend(x0 + xx, yy, col, 225);
+        }
+    }
+}
+
+static void draw_menu_oldschool(void)
+{
+    static const char * const DAYS_TR[7] = {
+        "Pazar", "Pazartesi", "Sal\xC4\xB1", "\xC3\x87" "ar\xC5\x9F" "amba",
+        "Per\xC5\x9F" "embe", "Cuma", "Cumartesi"
+    };
+    static const char * const MONS_TR[12] = {
+        "Ocak", "\xC5\x9E" "ubat", "Mart", "Nisan", "May\xC4\xB1s", "Haziran",
+        "Temmuz", "A\xC4\x9Fustos", "Eyl\xC3\xBCl", "Ekim", "Kas\xC4\xB1m", "Aral\xC4\xB1k"
+    };
+    int night = T.night;
+    int x, y, i;
+    time_t now = time(NULL);
+    struct tm *lt = localtime(&now);
+    int hh = lt ? lt->tm_hour : 11, mm = lt ? lt->tm_min : 35;
+    char stime[12], sdate[48], smola[32];
+    uint32_t c_top = night ? 0xFF0A0F1Cu : 0xFFD4DFECu;
+    uint32_t c_hor = night ? 0xFF1A263Eu : 0xFFEAF0F7u;
+    uint32_t c_flr = night ? 0xFF090D16u : 0xFFC2CEDEu;
+    uint32_t c_fg  = night ? 0xFFF5F8FCu : 0xFF0C121Cu;
+    uint32_t c_mut = night ? 0xFFA4B3C8u : 0xFF475569u;
+    uint32_t c_ln  = night ? 0xFF4F6284u : 0xFF7B8CA4u;
+    uint32_t c_lw  = night ? 0xFF17314Du : 0xFFE2ECF6u;
+    uint32_t c_lwb = night ? 0xFF102238u : 0xFFCFDCECu;
+    uint32_t c_lbr = night ? 0xFF53A8E2u : 0xFF2B6CB0u;
+    uint32_t c_rw  = night ? 0xFF1E2244u : 0xFFEAE8F6u;
+    uint32_t c_rwb = night ? 0xFF141834u : 0xFFD6D4ECu;
+    uint32_t c_rbr = night ? T.accent    : T.accent;
+
+    snprintf(stime, sizeof stime, "%02d:%02d", hh, mm);
+    if (lt) snprintf(sdate, sizeof sdate, "%s \xC2\xB7 %d %s", DAYS_TR[lt->tm_wday % 7], lt->tm_mday, MONS_TR[lt->tm_mon % 12]);
+    else snprintf(sdate, sizeof sdate, "TripMate M535");
+    if (BREAK_MINS[g_break_idx] > 0) snprintf(smola, sizeof smola, "MOLA \xC2\xB7 %d DK", g_break_rem_min);
+    else snprintf(smola, sizeof smola, "MOLA \xC2\xB7 KAPALI");
+
+    /* 1) 3D Tunel Arka Plani */
+    for (y = 0; y < CH; y++) {
+        uint32_t rowc = (y < 235) ? mix(c_top, c_hor, y * 255 / 235)
+                                  : mix(c_hor, c_flr, (y - 235) * 255 / (CH - 236));
+        uint32_t *dst = cv + (size_t)y * CW;
+        for (x = 0; x < CW; x++) dst[x] = rowc;
+    }
+    /* Ufuk parlamasi + perspektif yol seritleri */
+    for (y = 228; y < 252; y++) {
+        int a = (y < 240) ? (y - 228) * 6 : (252 - y) * 6;
+        for (x = 180; x < CW - 180; x++) {
+            int dx = abs(x - CW / 2);
+            int ka = a * (260 - (dx > 260 ? 260 : dx)) / 260;
+            px_blend(x, y, night ? 0xFF3E689Cu : 0xFFFFFFFFu, ka);
+        }
+    }
+    for (y = 240; y < 386; y++) {
+        int t = y - 240;
+        int xl = CW / 2 - 42 - t * 22 / 10;
+        int xr = CW / 2 + 42 + t * 22 / 10;
+        px_blend(xl, y, c_ln, 140);
+        px_blend(xl + 1, y, c_ln, 90);
+        px_blend(xr, y, c_ln, 140);
+        px_blend(xr - 1, y, c_ln, 90);
+    }
+    /* Ust vizor kavis cizgisi */
+    for (x = 40; x < CW - 40; x++) {
+        int vy = (x < 210) ? (60 + (x - 40) * 14 / 170) : (x > CW - 210 ? (60 + (CW - 40 - x) * 14 / 170) : 74);
+        px_blend(x, vy, c_ln, 150);
+    }
+
+    draw_topbar(NULL, 0);
+
+    /* 2) Sol & Sag Perspektif Kanatlar */
+    draw_os_wing(34, 344, 118, 146, 232, 176, 0, c_lw, c_lwb, c_lbr, c_lbr);
+    draw_os_wing(476, 344, 118, 146, 232, 176, 1, c_rw, c_rwb, c_rbr, c_rbr);
+
+    /* Sol Kanat Icerigi: Saat + Tarih + Mola */
+    ftext(&F_S46, 62, 160, stime, c_fg);
+    ftext(&F_B18, 64, 224, sdate, c_mut);
+    rrect(62, 268, 250, 34, 10, night ? 0xFF0E1B2Cu : 0xFFD5E1EEu, night ? 0xFF0E1B2Cu : 0xFFD5E1EEu, c_lbr, 1);
+    ftext(&F_B14, 76, 277, smola, c_fg);
+    if (BREAK_MINS[g_break_idx] > 0) {
+        int pct = g_break_rem_min * 100 / BREAK_MINS[g_break_idx];
+        int fw = (86 * (pct > 100 ? 100 : (pct < 0 ? 0 : pct))) / 100;
+        rrect(210, 281, 86, 8, 4, night ? 0xFF1E2D42u : 0xFFB8C7D8u, night ? 0xFF1E2D42u : 0xFFB8C7D8u, 0, 0);
+        if (fw > 4) rrect(210, 281, fw, 8, 4, T.accent, T.accent, 0, 0);
+    }
+
+    /* Sag Kanat Icerigi: Ride Play Hero */
+    icon(&IC_cast_48, 540, 152, T.accent);
+    ftext(&F_B34, 540, 212, "Ride Play", c_fg);
+    ftext(&F_B18, 540, 254, TR("Kablosuz Yans\xC4\xB1tma"), c_mut);
+    rrect(540, 286, 130, 28, 14, night ? 0xFF10182Cu : 0xFFDDE5F2u, night ? 0xFF10182Cu : 0xFFDDE5F2u, T.accent, 1);
+    disc(558, 300, 5, (g_link_connected ? T.good : T.accent), 0);
+    ftext(&F_B14, 570, 292, TR(g_link_connected ? "Ba\xC4\x9Fl\xC4\xB1" : "Haz\xC4\xB1r"), c_fg);
+    HR[H_CP][0] = 476; HR[H_CP][1] = 118; HR[H_CP][2] = 344; HR[H_CP][3] = 232;
+    HR[H_ACT][0] = 0; HR[H_ACT][1] = 0; HR[H_ACT][2] = 0; HR[H_ACT][3] = 0;
+
+    /* 3) Alt Kokpit Rafi + 4 Dairesel Dugme */
+    for (x = 40; x < CW - 40; x++) px_blend(x, 384, c_ln, 140);
+    {
+        static const char * const DL[4] = { "PARLAKLIK", "MOLA", "ODAK", "AYARLAR" };
+        const ui_icon_t *DI[4] = { &IC_gunduz_36, &IC_mola_30, &IC_odak_36, &IC_ayar_36 };
+        const int ids[4] = { H_BRI, H_MOLA, H_FOCUS, H_SET };
+        int cx0 = 185, step = 160;
+        for (i = 0; i < 4; i++) {
+            int cx = cx0 + i * step, cy = 404;
+            int prs = (press == ids[i]);
+            uint32_t dbg = prs ? T.accent : (night ? 0xFF1B2336u : 0xFFE6ECF4u);
+            uint32_t dbr = prs ? T.accent : c_lbr;
+            disc(cx, cy, 30, dbr, 2);
+            disc(cx, cy, 28, dbg, 0);
+            icon(DI[i], cx - DI[i]->w / 2, cy - DI[i]->h / 2, prs ? T.on_accent : c_fg);
+            ftext_c(&F_B14, cx, 444, TR(DL[i]), c_mut);
+            HR[ids[i]][0] = cx - 44; HR[ids[i]][1] = 370; HR[ids[i]][2] = 88; HR[ids[i]][3] = 96;
+        }
+        HR[H_MODE][0] = 0; HR[H_MODE][1] = 0; HR[H_MODE][2] = 0; HR[H_MODE][3] = 0;
+    }
+}
+
 static void draw_menu(void)
 {
     if (g_dash <= 4) {
         draw_menu_v3(g_dash);
+        if (!g_in_preview) draw_toast();
+        return;
+    }
+    if (g_dash == 12) {
+        draw_menu_oldschool();
         if (!g_in_preview) draw_toast();
         return;
     }
