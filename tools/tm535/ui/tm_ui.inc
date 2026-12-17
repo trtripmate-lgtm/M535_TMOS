@@ -1931,6 +1931,11 @@ static void draw_sub(void)
         }
         snprintf(b, sizeof b, "\xC3\x87" "al\xC4\xB1\xC5\x9Fma: %02d:%02d:%02d", uh, um, us);
         ftext(&F_B18, 44, 280, b, T.fg);
+        {
+            const char *sl = getenv("TMOS_ACTIVE_SLOT");
+            snprintf(b, sizeof b, "A/B Slot: %s", (sl && sl[0]) ? sl : "DIRECT");
+            ftext(&F_B18, 44, 314, b, (sl && (sl[0] == 'A' || sl[0] == 'B')) ? T.good : T.mute);
+        }
         tm_card(24, 386, 260, 72, 18, T.surface, g_sm_on ? T.good : T.line, 3);
         ftext_c(&F_B22, 154, 411, g_sm_on ? "1 Hz \xC4\xB0ZLEME: A\xC3\x87IK" : "1 Hz \xC4\xB0ZLEME: KAPALI", g_sm_on ? T.good : T.mute);
 

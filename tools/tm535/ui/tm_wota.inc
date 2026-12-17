@@ -12,12 +12,14 @@
 #include <sys/reboot.h>
 #include <net/if.h>
 #include <arpa/inet.h>
+#include "../tm_ab.h"
 
-#define M535_VER_STR      "1.1.2"
-#define M535_VER_CODE     100102u
+#define M535_VER_STR      "1.2.0"
+#define M535_VER_CODE     100200u
 #define M535_OTA_JSON_URL "https://raw.githubusercontent.com/trtripmate-lgtm/OTA/main/m535/latest.json"
 #define M535_WIFI_CONF    "/mnt/UDISK/wifi_sta.conf"
 #define M535_OTA_TMP      "/tmp/ota_usr.upgrade"
+#define M535_OTA_APP_TMP  "/tmp/ota_app.gz"
 
 typedef struct {
     char ssid[64];
@@ -53,6 +55,10 @@ static volatile int  g_wota_dl_pct = 0;
 static uint32_t      g_wota_new_code = 0;
 static char          g_wota_new_ver[32] = "";
 static char          g_wota_new_url[512] = "";
+static char          g_wota_app_url[512] = "";
+static char          g_wota_app_sha[72] = "";
+static uint32_t      g_wota_min_base = 0;
+static int           g_wota_use_ab = 0;
 static char          g_wota_new_log[256] = "";
 static int           g_wota_sta_dirty = 0;
 
@@ -450,6 +456,143 @@ static int wota_flash_mtd4(const char *img_path)
     return 0;
 }
 
+static int wota_hex_to_bin(const char *hex, uint8_t out[32])
+{
+    int i;
+    if (!hex || strlen(hex) < 64) return -1;
+    for (i = 0; i < 32; i++) {
+        int hi = hex[i * 2], lo = hex[i * 2 + 1];
+        uint8_t v = 0;
+        if (hi >= '0' && hi <= '9') v = (uint8_t)((hi - '0') << 4);
+        else if (hi >= 'a' && hi <= 'f') v = (uint8_t)((hi - 'a' + 10) << 4);
+        else if (hi >= 'A' && hi <= 'F') v = (uint8_t)((hi - 'A' + 10) << 4);
+        else return -1;
+        if (lo >= '0' && lo <= '9') v |= (uint8_t)(lo - '0');
+        else if (lo >= 'a' && lo <= 'f') v |= (uint8_t)(lo - 'a' + 10);
+        else if (lo >= 'A' && lo <= 'F') v |= (uint8_t)(lo - 'A' + 10);
+        else return -1;
+        out[i] = v;
+    }
+    return 0;
+}
+
+/* Pasif 512 KB A/B TMOS slotuna atomik + SHA256 dogrulamali yazim */
+static int wota_flash_ab_slot(const char *gz_path, uint32_t ver_code, const char *expected_sha_hex)
+{
+    struct { uint8_t type; uint32_t flags, size, erasesize, writesize, oobsize; uint64_t pad; } mi;
+    struct { uint32_t start, length; } ei;
+    FILE *fp;
+    long sz;
+    uint8_t *gzbuf;
+    tm_sha256_ctx_t sha;
+    uint8_t digest[32], exp_sha[32];
+    int mfd;
+    tm_slot_hdr_t ha, hb, hdr, vhdr;
+    uint32_t max_seq = 0, target_off, off;
+    const char *cur_slot = getenv("TMOS_ACTIVE_SLOT");
+    uint8_t vbuf[4096];
+
+    fp = fopen(gz_path, "rb");
+    if (!fp) return -1;
+    fseek(fp, 0, SEEK_END);
+    sz = ftell(fp);
+    fseek(fp, 0, SEEK_SET);
+    if (sz < 1024 || (uint32_t)sz > TM_SLOT_MAX_GZ) { fclose(fp); return -2; }
+
+    gzbuf = (uint8_t *)malloc((size_t)sz);
+    if (!gzbuf) { fclose(fp); return -3; }
+    if (fread(gzbuf, 1, (size_t)sz, fp) != (size_t)sz) { free(gzbuf); fclose(fp); return -4; }
+    fclose(fp);
+
+    /* Gzip magic 1F 8B kontrolu */
+    if (gzbuf[0] != 0x1fu || gzbuf[1] != 0x8bu) { free(gzbuf); return -5; }
+
+    tm_sha256_init(&sha);
+    tm_sha256_update(&sha, gzbuf, (size_t)sz);
+    tm_sha256_final(&sha, digest);
+    if (expected_sha_hex && expected_sha_hex[0]) {
+        if (wota_hex_to_bin(expected_sha_hex, exp_sha) != 0 || memcmp(digest, exp_sha, 32) != 0) {
+            free(gzbuf);
+            return -6;
+        }
+    }
+
+    mfd = open(TM_AB_MTD_DEV, O_RDWR);
+    if (mfd < 0) { free(gzbuf); return -7; }
+    memset(&mi, 0, sizeof mi);
+    if (ioctl(mfd, 0x80204D01u /* MEMGETINFO */, &mi) < 0 ||
+        mi.size < TM_SLOT_B_OFF + TM_SLOT_SIZE || mi.erasesize == 0) {
+        close(mfd); free(gzbuf);
+        return -8;
+    }
+
+    if (tm_slot_read_hdr(mfd, TM_SLOT_A_OFF, &ha) == 0 && ha.seq > max_seq) max_seq = ha.seq;
+    if (tm_slot_read_hdr(mfd, TM_SLOT_B_OFF, &hb) == 0 && hb.seq > max_seq) max_seq = hb.seq;
+
+    target_off = (cur_slot && strcmp(cur_slot, "A") == 0) ? TM_SLOT_B_OFF : TM_SLOT_A_OFF;
+
+    /* 1) Yalnizca pasif slottaki 8 blogu (512 KB) sil */
+    for (off = 0; off < TM_SLOT_SIZE; off += mi.erasesize) {
+        ei.start = target_off + off;
+        ei.length = mi.erasesize;
+        if (ioctl(mfd, 0x40084D02u /* MEMERASE */, &ei) < 0) {
+            close(mfd); free(gzbuf);
+            return -9;
+        }
+    }
+
+    /* 2) Gzip payload'u (target_off + 64) adresine yaz ve dogrula */
+    off = 0;
+    while (off < (uint32_t)sz) {
+        uint32_t chunk = (uint32_t)sz - off;
+        if (chunk > sizeof vbuf) chunk = sizeof vbuf;
+        if (lseek(mfd, (off_t)(target_off + TM_SLOT_HDR_SZ + off), SEEK_SET) < 0 ||
+            write(mfd, gzbuf + off, chunk) != (ssize_t)chunk) {
+            close(mfd); free(gzbuf);
+            return -10;
+        }
+        if (lseek(mfd, (off_t)(target_off + TM_SLOT_HDR_SZ + off), SEEK_SET) < 0 ||
+            read(mfd, vbuf, chunk) != (ssize_t)chunk ||
+            memcmp(gzbuf + off, vbuf, chunk) != 0) {
+            close(mfd); free(gzbuf);
+            return -11;
+        }
+        off += chunk;
+        g_wota_dl_pct = (int)((long long)off * 95 / sz);
+        dirty = 1;
+    }
+    free(gzbuf);
+
+    /* 3) EN SON 64 baytlik atomik basligi yaz ve dogrula */
+    memset(&hdr, 0, sizeof hdr);
+    hdr.magic    = TM_SLOT_MAGIC;
+    hdr.ver_code = ver_code;
+    hdr.seq      = max_seq + 1u;
+    hdr.gz_size  = (uint32_t)sz;
+    memcpy(hdr.sha256, digest, 32);
+    hdr.flags    = 0;
+    hdr.hdr_crc  = tm_hdr_fnv(&hdr);
+
+    if (lseek(mfd, (off_t)target_off, SEEK_SET) < 0 ||
+        write(mfd, &hdr, sizeof hdr) != (ssize_t)sizeof hdr) {
+        close(mfd);
+        return -12;
+    }
+    if (lseek(mfd, (off_t)target_off, SEEK_SET) < 0 ||
+        read(mfd, &vhdr, sizeof vhdr) != (ssize_t)sizeof vhdr ||
+        memcmp(&hdr, &vhdr, sizeof hdr) != 0) {
+        close(mfd);
+        return -13;
+    }
+
+    g_wota_dl_pct = 100;
+    dirty = 1;
+    fsync(mfd);
+    close(mfd);
+    sync();
+    return 0;
+}
+
 static void wota_restore_ap(void)
 {
     if (!g_wota_sta_dirty) return;
@@ -486,6 +629,20 @@ static void *wota_check_thread(void *arg)
         return NULL;
     }
     g_wota_new_code = vc;
+    g_wota_app_url[0] = 0;
+    g_wota_app_sha[0] = 0;
+    g_wota_min_base = 0;
+    g_wota_use_ab = 0;
+    wota_json_str(jbuf, "app_url", g_wota_app_url, sizeof g_wota_app_url);
+    wota_json_str(jbuf, "app_sha256", g_wota_app_sha, sizeof g_wota_app_sha);
+    wota_json_u32(jbuf, "min_base_ver", &g_wota_min_base);
+    {
+        const char *bv_env = getenv("TMOS_BASE_VER");
+        const char *sl_env = getenv("TMOS_ACTIVE_SLOT");
+        uint32_t local_base = bv_env ? (uint32_t)strtoul(bv_env, NULL, 10) : 0;
+        if (g_wota_app_url[0] && sl_env && local_base >= g_wota_min_base)
+            g_wota_use_ab = 1;
+    }
     if (!wota_json_str(jbuf, "changelog", g_wota_new_log, sizeof g_wota_new_log))
         snprintf(g_wota_new_log, sizeof g_wota_new_log, "Yeni M535 TMOS guncellemesi hazir.");
 
@@ -496,7 +653,8 @@ static void *wota_check_thread(void *arg)
         return NULL;
     }
     g_wota_st = WOTA_ST_READY;
-    snprintf(g_wota_msg, sizeof g_wota_msg, "Yeni surum hazir: v%s", g_wota_new_ver);
+    snprintf(g_wota_msg, sizeof g_wota_msg, "Yeni surum hazir: v%s%s",
+             g_wota_new_ver, g_wota_use_ab ? " (Hizli A/B)" : "");
     dirty = 1;
     return NULL;
 }
@@ -507,30 +665,55 @@ static void *wota_download_thread(void *arg)
     (void)arg;
     g_wota_dl_pct = 0;
     g_wota_st = WOTA_ST_DL;
-    snprintf(g_wota_msg, sizeof g_wota_msg, "v%s indiriliyor...", g_wota_new_ver);
+    snprintf(g_wota_msg, sizeof g_wota_msg, "v%s indiriliyor%s...",
+             g_wota_new_ver, g_wota_use_ab ? " (A/B)" : "");
     dirty = 1;
 
-    rc = wota_https_fetch(g_wota_new_url, NULL, 0, M535_OTA_TMP, &g_wota_dl_pct);
-    if (rc != 0) {
+    if (g_wota_use_ab) {
+        rc = wota_https_fetch(g_wota_app_url, NULL, 0, M535_OTA_APP_TMP, &g_wota_dl_pct);
+        if (rc != 0) {
+            unlink(M535_OTA_APP_TMP);
+            g_wota_st = WOTA_ST_ERR;
+            snprintf(g_wota_msg, sizeof g_wota_msg, "Indirme basarisiz (kod %d).", rc);
+            dirty = 1;
+            return NULL;
+        }
+        g_wota_dl_pct = 0;
+        g_wota_st = WOTA_ST_FLASH;
+        snprintf(g_wota_msg, sizeof g_wota_msg, "A/B slota yaziliyor...");
+        dirty = 1;
+
+        rc = wota_flash_ab_slot(M535_OTA_APP_TMP, g_wota_new_code, g_wota_app_sha);
+        unlink(M535_OTA_APP_TMP);
+        if (rc != 0) {
+            g_wota_st = WOTA_ST_ERR;
+            snprintf(g_wota_msg, sizeof g_wota_msg, "A/B slot yazma hatasi (kod %d).", rc);
+            dirty = 1;
+            return NULL;
+        }
+    } else {
+        rc = wota_https_fetch(g_wota_new_url, NULL, 0, M535_OTA_TMP, &g_wota_dl_pct);
+        if (rc != 0) {
+            unlink(M535_OTA_TMP);
+            g_wota_st = WOTA_ST_ERR;
+            snprintf(g_wota_msg, sizeof g_wota_msg, "Indirme basarisiz (kod %d).", rc);
+            dirty = 1;
+            return NULL;
+        }
+
+        g_wota_dl_pct = 0;
+        g_wota_st = WOTA_ST_FLASH;
+        snprintf(g_wota_msg, sizeof g_wota_msg, "Flash yaziliyor (kapatmayin)...");
+        dirty = 1;
+
+        rc = wota_flash_mtd4(M535_OTA_TMP);
         unlink(M535_OTA_TMP);
-        g_wota_st = WOTA_ST_ERR;
-        snprintf(g_wota_msg, sizeof g_wota_msg, "Indirme basarisiz (kod %d).", rc);
-        dirty = 1;
-        return NULL;
-    }
-
-    g_wota_dl_pct = 0;
-    g_wota_st = WOTA_ST_FLASH;
-    snprintf(g_wota_msg, sizeof g_wota_msg, "Flash yaziliyor (kapatmayin)...");
-    dirty = 1;
-
-    rc = wota_flash_mtd4(M535_OTA_TMP);
-    unlink(M535_OTA_TMP);
-    if (rc != 0) {
-        g_wota_st = WOTA_ST_ERR;
-        snprintf(g_wota_msg, sizeof g_wota_msg, "Flash yazma hatasi (kod %d).", rc);
-        dirty = 1;
-        return NULL;
+        if (rc != 0) {
+            g_wota_st = WOTA_ST_ERR;
+            snprintf(g_wota_msg, sizeof g_wota_msg, "Flash yazma hatasi (kod %d).", rc);
+            dirty = 1;
+            return NULL;
+        }
     }
     sync();
     usleep(500000);

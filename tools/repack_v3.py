@@ -8,6 +8,7 @@ Kullanim:
 Ornek:
   wsl -d Tmapp_test -- python3 /mnt/c/Users/murat/Projects/M535_TMOS/tools/repack_v3.py 1.0.0
 """
+import gzip
 import hashlib
 import os
 import shutil
@@ -17,11 +18,14 @@ import sys
 ROOT = "/mnt/c/Users/murat/Projects/M535_TMOS"
 PART2_SQFS = os.path.join(ROOT, "extracted", "part2.sqfs")
 TM535_BIN = os.path.join(ROOT, "tools", "tm535", "sd", "tm535", "tm535")
+TM_LAUNCHER_BIN = os.path.join(ROOT, "tools", "tm535", "sd", "tm535", "tm_launcher")
 CP_HOME_PNG = os.path.join(ROOT, "tools", "tm535", "sd", "tm535", "cp_home.png")
 WORK_DIR = "/tmp/m535_usr_work"
 OUT_SQFS = "/tmp/m535_usr_new.sqfs"
 
-MTD4_MAX = 7808 * 1024  # 7.995.392 B
+MTD4_MAX = 7808 * 1024       # 7.995.392 B (0x7A0000)
+MTD4_BASE_MAX = 0x6A0000     # 6.946.816 B (Slot A 0x6A0000, Slot B 0x720000)
+SLOT_MAX_GZ = 512 * 1024 - 64
 
 ver = sys.argv[1] if len(sys.argv) > 1 else "1.0.0"
 # 61 bayt ASCII son ek (/bin/upgrade: len % 1024, printable ASCII 0x20..0x7E)
@@ -59,11 +63,27 @@ for rel in remove_bins:
     if os.path.lexists(p):
         os.remove(p)
 
-# 3) TMOS ikilisini /usr/bin/application olarak yerlestir + strip
+# 3) A/B Baslatici (/usr/bin/application) + Base TMOS (/usr/bin/tm535_base) yerlestir
 dst_app = os.path.join(WORK_DIR, "bin", "application")
-shutil.copy2(TM535_BIN, dst_app)
+dst_base = os.path.join(WORK_DIR, "bin", "tm535_base")
+assert os.path.exists(TM_LAUNCHER_BIN), f"tm_launcher bulunamadi: {TM_LAUNCHER_BIN}"
+shutil.copy2(TM_LAUNCHER_BIN, dst_app)
 os.chmod(dst_app, 0o755)
 subprocess.run(["arm-linux-gnueabihf-strip", "-s", dst_app], check=False)
+
+shutil.copy2(TM535_BIN, dst_base)
+os.chmod(dst_base, 0o755)
+subprocess.run(["arm-linux-gnueabihf-strip", "-s", dst_base], check=False)
+
+# 3b) Hizli A/B OTA paketi (Firmwares/M535v<ver>_app.gz)
+out_app_gz = os.path.join(out_dir, f"M535v{ver}_app.gz")
+with open(dst_base, "rb") as fin:
+    raw_tm535 = fin.read()
+gz_data = gzip.compress(raw_tm535, compresslevel=9, mtime=0)
+assert len(gz_data) <= SLOT_MAX_GZ, f"app.gz 512KB slot sinirini asti: {len(gz_data)} > {SLOT_MAX_GZ}"
+with open(out_app_gz, "wb") as fg:
+    fg.write(gz_data)
+app_sha = hashlib.sha256(gz_data).hexdigest().upper()
 
 # 4) TripMate CarPlay Home ikonu + carplay.ini
 dst_cp = os.path.join(WORK_DIR, "bin", "cp_home.png")
@@ -92,7 +112,7 @@ assert sq_data[:4] == b"hsqs", "SquashFS magic hatali"
 pad = (1024 - (len(sq_data) % 1024)) % 1024
 padded_len = len(sq_data) + pad
 total_len = padded_len + len(trailer)
-assert total_len <= MTD4_MAX, f"Boyut mtd4 sinirini asti: {total_len} > {MTD4_MAX}"
+assert total_len <= MTD4_BASE_MAX, f"Base boyutu Slot A sinirini (0x6A0000) asti: {total_len} > {MTD4_BASE_MAX}"
 
 with open(out_img, "wb") as f:
     f.write(sq_data)
@@ -102,6 +122,8 @@ with open(out_img, "wb") as f:
 
 sha = hashlib.sha256(open(out_img, "rb").read()).hexdigest().upper()
 print(f"OK: {out_img}")
-print(f"SquashFS: {len(sq_data)} B | Padded: {padded_len} B | Total (+61B): {total_len} B / {MTD4_MAX} B (bos: {MTD4_MAX - total_len} B)")
+print(f"SquashFS: {len(sq_data)} B | Padded: {padded_len} B | Total (+61B): {total_len} B / {MTD4_BASE_MAX} B (Base bos: {MTD4_BASE_MAX - total_len} B)")
 print(f"Trailer: {trailer.decode('ascii')}")
 print(f"SHA256: {sha}")
+print(f"OK A/B APP: {out_app_gz} ({len(gz_data)} B / {SLOT_MAX_GZ} B, raw={len(raw_tm535)} B)")
+print(f"APP_SHA256: {app_sha}")

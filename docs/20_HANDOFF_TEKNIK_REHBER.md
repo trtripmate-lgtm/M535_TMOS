@@ -1,7 +1,7 @@
 # 20 — M535 (Ride Play Basic V3) TMOS Handoff ve Teknik Başvuru Rehberi
 
 > **Amaç:** Bu belge, projeyi devralacak herhangi bir mühendis veya yapay zeka ajanının sıfırdan bağlam aramadan **derleme, varlık (font/ikon) üretimi, SquashFS imaj paketleme, ADB/MTD4 flashlama, Wi-Fi OTA yayını, UI tasarım şablonları ve protokol ayrıntılarını** eksiksiz uygulayabilmesi için tek kaynak (Single Source of Truth) olarak hazırlanmıştır.
-> **Son güncelleme:** 17 Aralık 2026 — Aktif sürüm: **`v1.1.2`** (`Firmwares/M535v1.1.2_usr.upgrade`, OTA + `TMOS_Support_App v1.4.0` yayında).
+> **Son güncelleme:** 17 Aralık 2026 — Aktif sürüm: **`v1.2.0`** (**2-Katmanlı Hibrit A/B OTA Base + App**: `Firmwares/M535v1.2.0_usr.upgrade` + `Firmwares/M535v1.2.0_app.gz`, OTA + `TMOS_Support_App` yayında).
 
 ---
 
@@ -14,8 +14,8 @@
 | **Ekran (`/dev/fb0`)** | Fiziksel `480×854` portre çift tampon (`nbuf=2`, `FBIOPAN_DISPLAY`); TMOS tuvali `854×480` yatay (`CW=854, CH=480`), yazılım CW döndürme + kısmi `flush_rect()` |
 | **Dokunmatik** | `sitronix_ts_i2c` (`/dev/input/event3`), ~2.86 sn'de hazır; ABS aralığı `479×853` bildirse de gelen koordinatlar doğrudan yatay `0..853 × 0..479` (1:1 eşleme). **Kritik not:** Sitronix basılı tutulurken her pakette `ABS_MT_TRACKING_ID >= 0` (`p_down=1`) yollar → `tm535.c` içinde `else if (p_down && (!touching || g_focus_mode))` korunmalıdır, yoksa 2 sn basılı tutma bozulur. |
 | **Wi-Fi / BT** | AIC8800 (`aic8800_bsp/btlpm/fdrv.ko`), `wpa_supplicant` + `/sbin/wpa_cli` + `/sbin/udhcpc`, Bluetooth için stok `gocsdk` (`/dev/ttyS2`) |
-| **SPI NOR Flash (`/proc/mtd`)** | `mtd0..mtd2`: Boot0 / U-Boot / DTB / Kernel (**ASLA DOKUNMA**)<br>`mtd3` (`rootfs`, `0x3f0000` = `4.128.768 B`): `/` kök dosya sistemi (SquashFS XZ)<br>`mtd4` (`extend`, `0x7a0000` = `7.995.392 B`): `/usr` bölümü (SquashFS XZ, TMOS burada yaşar) |
-| **Mimari Prensip** | Stok `/usr/bin/application` ve `/usr/bin/res.disk` kaldırılır; yerine tek statik-bağımlılıklı C ikilisi `tm535` → `/usr/bin/application` konur. Stok `mpp_app` (CarPlay/Android Auto/ses/arka ışık) ve `gocsdk` (BT) **aynen kalır**. |
+| **SPI NOR Flash (`/proc/mtd`)** | `mtd0..mtd2`: Boot0 / U-Boot / DTB / Kernel (**ASLA DOKUNMA**)<br>`mtd3` (`rootfs`, `0x3f0000` = `4.128.768 B`): `/` kök dosya sistemi (SquashFS XZ)<br>`mtd4` (`extend`, `0x7a0000` = `7.995.392 B`): `0x000000..0x69FFFF` Base `/usr` SquashFS (maks `6.62 MB`), **`0x6A0000..0x71FFFF` TMOS Slot A (512 KB)**, **`0x720000..0x79FFFF` TMOS Slot B (512 KB)** |
+| **Mimari Prensip (v1.2.0+ A/B)** | `/usr/bin/application` küçük C başlatıcısıdır (`tm_launcher`, 66 KB); `/usr/bin/tm535_base` Base yedeğidir. Açılışta Slot A/B başlıkları (`tm_slot_hdr_t` + SHA-256) kontrol edilir; geçerli en yeni slot `/lib/libz.so.1` ile `/tmp/tm535`'e açılıp çalıştırılır (15 sn içinde çökerse diğer slota veya `tm535_base`'e otomatik düşer). Sonraki OTA'larda yalnızca **`~277 KB app.gz`** pasif slota atomik yazılır (~3 sn, brick riski ~0). Stok `mpp_app` ve `gocsdk` **aynen kalır**. |
 | **GitHub Depoları** | Kaynak kod: `https://github.com/trtripmate-lgtm/M535_TMOS` (`main`)<br>OTA sunucu: `https://github.com/trtripmate-lgtm/OTA` (`m535/latest.json` + GitHub Releases) |
 
 ---
@@ -24,7 +24,9 @@
 
 | Yol | Görevi |
 | --- | --- |
-| `tools/tm535/tm535.c` | Ana uygulama: `fb0` çift tampon + `flush_alpha()` (açılış fade-in) + `flush_rect()` (CarPlay TM Kokpit kısmi çizim), `sitronix_ts_i2c` okuma, UDP `127.0.0.1:7080` motor istemcisi, `/tmp/tui_msg` sunucusu (`0x2095` CarPlay Home dönüşü), `fix_carplay_ini()`, ana olay döngüsü |
+| `tools/tm535/tm_ab.h` | A/B slot sabitleri (`TM_SLOT_A_OFF=0x6A0000`, `TM_SLOT_B_OFF=0x720000`, `TM_BASE_VER=100200`), 64 B `tm_slot_hdr_t`, gömülü saf-C SHA-256 ve başlık okuma/FNV doğrulama |
+| `tools/tm535/tm_launcher.c` | `/usr/bin/application` A/B başlatıcı: Slot A/B seçimi, SHA-256 doğrulama, `/lib/libz.so.1` (`dlopen`) ile `/tmp/tm535` açma, 15 sn crash watchdog + otomatik rollback → `/usr/bin/tm535_base` |
+| `tools/tm535/tm535.c` | Ana uygulama: `fb0` çift tampon + `flush_alpha()` (açılış fade-in) + `flush_rect()` (CarPlay TM Kokpit kısmi çizim), `sitronix_ts_i2c` okuma, UDP `127.0.0.1:7080` motor istemcisi, `/tmp/tui_msg` sunucusu (`0x1004`/`0x2095` CarPlay Home dönüşü), `fix_carplay_ini()`, ana olay döngüsü |
 | `tools/tm535/ui/tm_ui.inc` | Tüm TMOS arayüzü: 12 renk × 2 görünüm (Gece/Gündüz) tema motoru, 7 dokulu ana ekran teması, 3D gölge/cam/doku ilkelleri (`tm_card`, `hz_bg`, `hz_conic_ring`, `hz_well`, `hy_settings_bubble`, `hy_fillet`), `M_MENU`, `M_RIDEPLAY`, `M_SETTINGS`, `M_SUB` alt sayfaları, `M_CARPLAY` TM Kokpit çentiği, `draw_toast` / `show_bri_banner`, `cfg_load`/`cfg_save`, `sysmon_poll`, SD biçimlendirme (`newfs_msdos`) |
 | `tools/tm535/ui/tm_wota.inc` | Sürüm sabitleri (`M535_VER_STR`, `M535_VER_CODE`), Wi-Fi tarama (`wpa_cli`), 854×480 dokunmatik QWERTY klavye, OpenSSL 1.1 (`dlopen("/lib/libssl.so.1.1")`) HTTPS istemcisi, GitHub `m535/latest.json` kontrolü, indirip doğrulayarak doğrudan `/dev/mtd4` flashlama |
 | `tools/tm535/ui/tm_lang.h` | 9 dil paketi (`en/de/fr/it/es/pt/nl/pl/ru` + `tr`, `TM_LANG_N = 813`), `TR("...")` makrosuyla anında çeviri |
