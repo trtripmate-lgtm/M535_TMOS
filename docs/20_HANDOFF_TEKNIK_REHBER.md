@@ -1,7 +1,7 @@
 # 20 — M535 (Ride Play Basic V3) TMOS Handoff ve Teknik Başvuru Rehberi
 
 > **Amaç:** Bu belge, projeyi devralacak herhangi bir mühendis veya yapay zeka ajanının sıfırdan bağlam aramadan **derleme, varlık (font/ikon) üretimi, SquashFS imaj paketleme, ADB/MTD4 flashlama, Wi-Fi OTA yayını, UI tasarım şablonları ve protokol ayrıntılarını** eksiksiz uygulayabilmesi için tek kaynak (Single Source of Truth) olarak hazırlanmıştır.
-> **Son güncelleme:** 16 Aralık 2026 — Aktif sürüm: **`v1.0.31`** (`Firmwares/M535v1.0.31_usr.upgrade`).
+> **Son güncelleme:** 17 Aralık 2026 — Aktif sürüm: **`v1.1.2`** (`Firmwares/M535v1.1.2_usr.upgrade`, OTA + `TMOS_Support_App v1.4.0` yayında).
 
 ---
 
@@ -75,11 +75,17 @@
 - **Bağlı Ayarlar Baloncuğu (`hy_settings_bubble` + `hy_fillet`):** Ayarlarda sol sekmeler (`EKRAN`, `SÜRÜŞ`, `SİSTEM`) ile sağ ayar kutusu birleşik klasör sekmesi oluşturur; birleşim köşeleri 3×3 alt-piksel yumuşatmalı iç bükey yaylarla (`hy_fillet`) çizilir.
 - **Geri Butonu (`ST_BACK_R`):** `84×58` px (5" ekranda eldivenle kolay basım).
 
-### 4.3 Ana Ekran Düzeni (7 Tema)
-- **7 Tema (`g_dash = 0..6`):** `Hibrit`, `Klasik`, `Sport HUD`, `Karbon`, `Kronograf`, `Enstrüman`, `Blok`.
-- **Kartlar:** `Mola Sayacı` (fabrika ayarı **90 dk**, `g_break_idx = 4`), `Ride Play` (`M_RIDEPLAY` seçim ekranını açar), sağ/3. kartta `g_tpms_enabled == 1` ise **Lastik Basıncı**, `0` (varsayılan) ise **Görünüm (Otomatik / Gece / Gündüz)** geçiş kartı.
-- **Alt Yüzen Cam Dock (3 geniş buton):** `IŞIK %xx` | `ODAK` (2 sn basılı tutunca Odak Modu) | `AYARLAR`.
-- **Odaklanma Modu (`g_focus_mode`):** `cmd:64 value:1` + tek seferlik tam siyah `0xFF000000` çizimi + çizim döngüsü durur (`zero redraw`). 1000 ms koruma sonrası yeni dokunuşla (`st == 1`) veya fiziksel tuşla uyanır.
+### 4.3 Ana Ekran Düzeni (12 Tema — 5 Yeni V3 Flagship + 7 Klasik TMOS)
+- **5 V3 Flagship Gece/Gündüz Teması (`g_dash = 0..4`):**
+  - `0: Ufuk` (**varsayılan**) — Alaca karanlık / berrak sabah dağ ufku + buzlu cam `Ride Play` + yüzen 4'lü dock
+  - `1: Lamba Saat (Nixie)` — 4 smoked-glass Nixie vakum tüpü + katot tel kafes + pirinç çerçeveli `Ride Play` + 4 gömülü metal hap düğme (Gündüz: Leica Silver Chrome)
+  - `2: Otoyol` — 3D perspektif sisli gece/gündüz otoban + şerit çizgileri + uzak stop parlaması
+  - `3: Motorsport` — OLED siyah / seramik gündüz + 37 çizgili dakika cetveli + gömülü 4'lü dock
+  - `4: Teknik Çizim` — Prusya mavisi / mimar kağıdı 24 px CAD ızgarası + kumpas cetveli + köşe `+` artıları + `ÖLÇEK 1:1`
+  - **Ortak V3 yapısı:** Sağ üstte standart `Trip Mate` logosu (`logo()`), solda `F_S96` dev saat + Türkçe tarih + Mola çubuğu, sağda **tek güçlü `Ride Play · Kablosuz Yansıtma` (`IC_cast_48`) kartı** (ana ekranda Apple/Android logosu yok; dokununca bağlıysa direkt yansıtmaya geçer, değilse `M_RIDEPLAY` seçim ekranını açar), altta 4'lü dock (`PARLAKLIK · MOLA · ODAK · AYARLAR`).
+- **7 Klasik TMOS Teması (`g_dash = 5..11`):** `Hibrit`, `Klasik`, `Sport HUD`, `Karbon`, `Kronograf`, `Enstrüman`, `Blok`.
+- **Tema Seçimi (`SUB_DASHSEL`):** Şematik kutular yerine her temanın gerçek çizim motoruyla canlı çizilmiş **`480×270` minyatür önizlemesi** (`render_dash_preview`) gösterilir.
+- **Odaklanma Modu (`g_focus_mode`):** `ODAK` tuşuna 2 sn basılı tutunca `cmd:64 value:1` + tek seferlik tam siyah `0xFF000000` çizimi + çizim döngüsü durur (`zero redraw`). 1000 ms koruma sonrası yeni dokunuşla (`st == 1`) veya fiziksel tuşla uyanır.
 
 ### 4.4 Ride Play Seçim Ekranı (`M_RIDEPLAY`) ve CarPlay TM Kokpit
 - **`M_RIDEPLAY`:** Apple CarPlay ve Android Auto kartları (gerçek vektör ikonlar `IC_apple_48`, `IC_android_48`; ikon arkası sade/dairesiz), canlı `/mnt/UDISK/bt_conf.ini` (`localname`) & `/mnt/UDISK/carplay.ini` (`deviceId`). Farklı moda geçmek için **2 sn basılı tutma**, bağlıysa (`cmd:49 == 2`) dokununca veya otomatik yansıtma.
@@ -170,5 +176,5 @@ Cihazdaki `tm_wota.inc`, `https://raw.githubusercontent.com/trtripmate-lgtm/OTA/
 
 1. **Rootfs1 (`/dev/mtd3`) temizliği (TAMAMLANDI ✓):** `tools/repack_rootfs.py` ile üretilen `Firmwares/M535_rootfs_clean.sqfs` (`3.862.528 B`, SHA256 `4226AABF...`) `/dev/mtd3`'e yazıldı (9 kamera sensör `.ko`, `S01logging`, `S11dev`, `S20urandom`, `S40network`, `S50telnet`, boot `upgrade` kaldırıldı; `vin_io` + `vin_v4l2` `/dev/media0` için korundu; `application` öncelikli, `adbd` ve SD mount paralel).
 2. **Android Auto saha testi (TAMAMLANDI ✓):** `v1.0.31` ile `cmd:94 juices_mode=1` + `cmd:49` üst nibble algılama + `cmd:40` `1280×736` ölçekleme cihazda gerçek Android telefonla tam ekran temiz doğrulandı.
-3. **Wi-Fi OTA sürüm eşitleme (TAMAMLANDI ✓):** `trtripmate-lgtm/OTA` deposunda `M535v1.0.31` release + `m535/latest.json` yayınlandı.
+3. **Wi-Fi OTA & Masaüstü Kurulum Eşitleme (TAMAMLANDI ✓):** `trtripmate-lgtm/OTA` deposunda `M535v1.1.2` release (`M535v1.1.2_usr.upgrade`, `M535_rootfs_clean.sqfs`, `mtd_flash`), `m535/latest.json` ve `sd_creator/models.json` yayınlandı. `C:\Users\murat\Projects\TMOS_Support_App` (`v1.4.0.0`) üzerinden hem **USB Kablo (ADB)** hem **SD Kart (`usr.upgrade`)** kurulumu desteklenir.
 4. **BLE TPMS entegrasyonu (kalan tek donanım özelliği):** UI tarafı (`g_tpms_enabled`, `SUB_TPMS`, ana ekran kartları, TM Kokpit TPMS satırı) hazır; `mpp_app` BLE TPMS verisini (`mpp_msg_get_tire_pressure_data`) okuyan köprü eklenecek.
