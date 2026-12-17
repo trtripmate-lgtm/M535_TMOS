@@ -1154,7 +1154,7 @@ static void draw_menu_v3(int style)
     int hh = lt ? lt->tm_hour : 21, mm = lt ? lt->tm_min : 47;
     char shh[4], smm[4], sdate[48], smola[32];
     uint32_t c_bg, c_fg, c_mute, c_line, c_card, c_card_br, c_dock, c_dock_br;
-    int floating_dock = (style == 0) || (style == 3 && !night) || (style == 2 && !night);
+    int floating_dock = (style == 0) || (style == 2 && !night);
 
     snprintf(shh, sizeof shh, "%02d", hh);
     snprintf(smm, sizeof smm, "%02d", mm);
@@ -1293,14 +1293,13 @@ static void draw_menu_v3(int style)
         }
     }
 
-    /* 2) Minimalist ust durum cubugu */
+    /* 2) Minimalist ust durum cubugu + standart Trip Mate logosu */
     icon(&IC_bt_28, 28, 16, c_mute);
     icon(&IC_wifi_28, 68, 16, c_mute);
-    if (style == 4) {
-        ftext(&F_B22, CW - 196, 18, "TRIPMATE \xC2\xB7 M535", c_fg);
-    } else {
-        ftext(&F_B24, CW - 144, 17, "TripMate", c_fg);
-        disc(CW - 30, 29, 5, T.accent, 0);
+    {
+        int lw = ftext_w(&F_B24, "Trip Mate");
+        ftext(&F_B24, CW - 24 - lw, 18, "Trip Mate", c_fg);
+        logo(CW - 24 - lw - 8 - UI_LOGO_W, 12);
     }
     rect(0, 61, CW, 1, c_line);
 
