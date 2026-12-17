@@ -114,14 +114,16 @@ TM535_V2 g_dash g_theme_color g_theme_mode g_bri g_night_start g_night_end g_nig
 wsl -d Ubuntu -- python3 /mnt/c/Users/murat/Projects/M535_TMOS/tools/tm535/ui/gen_assets.py
 ```
 
-### 5.2 Derleme (`tm535`) ve `/usr` İmaj Paketleme (`M535v<ver>_usr.upgrade`)
-1. `tools/tm535/ui/tm_wota.inc` içinde `M535_VER_STR` ve `M535_VER_CODE` değerlerini artır.
+### 5.2 Derleme (`tm535` + `tm_launcher`) ve İmaj Paketleme (`_usr.upgrade` + `_app.gz`)
+1. `tools/tm535/ui/tm_wota.inc` içinde `M535_VER_STR` ve `M535_VER_CODE` değerlerini artır. (Base bellek düzeni değişmedikçe `tools/tm535/tm_ab.h` içindeki `TM_BASE_VER` `100200u` olarak kalır.)
 2. Derle ve paketle:
 ```powershell
 wsl -d Tmapp_test -- sh -c "cd /mnt/c/Users/murat/Projects/M535_TMOS && sh tools/tm535/build.sh"
-wsl -d Tmapp_test -u root -- python3 /mnt/c/Users/murat/Projects/M535_TMOS/tools/repack_v3.py 1.0.26
+wsl -d Tmapp_test -u root -- python3 /mnt/c/Users/murat/Projects/M535_TMOS/tools/repack_v3.py 1.2.0
 ```
-- Çıktı: `Firmwares/M535v1.0.26_usr.upgrade` (`SquashFS XZ 256K`, `1024 B` hizalı + `61 B` ASCII trailer, maks `7.995.392 B`).
+- Çıktılar:
+  - `Firmwares/M535v1.2.0_usr.upgrade` (`SquashFS XZ 256K`, `1024 B` hizalı + `61 B` ASCII trailer, maks `6.946.816 B` = `0x6A0000` Slot A sınırı öncesi).
+  - `Firmwares/M535v1.2.0_app.gz` (`~277 KB` sıkıştırılmış `tm535`, maks `524.160 B` = `512 KB - 64 B` slot başlığı).
 - **C hex kaçış uyarısı kuralı:** UTF-8 `\x..` ardından `0-9, a-f, A-F` harfi geliyorsa C dizesini böl: `"\xC4\xB0" "F"`. Derlemede **0 uyarı** hedeflenir.
 
 ---
@@ -147,23 +149,36 @@ Beklenen: `/dev/by-name/extend on /usr type squashfs`, `application`, `mpp_app`,
 
 ---
 
-## 7. Wi-Fi OTA Yayın Süreci (`trtripmate-lgtm/OTA`)
+## 7. Wi-Fi OTA & Masaüstü Uygulaması Yayın Süreci (`trtripmate-lgtm/OTA`)
 
-Cihazdaki `tm_wota.inc`, `https://raw.githubusercontent.com/trtripmate-lgtm/OTA/main/m535/latest.json` dosyasını okur. Yeni bir sürümü Wi-Fi OTA'ya açmak için:
+Cihazdaki `tm_wota.inc`, `https://raw.githubusercontent.com/trtripmate-lgtm/OTA/main/m535/latest.json` dosyasını; `TMOS_Support_App` masaüstü uygulaması ise `sd_creator/models.json` dosyasını okur.
 
-1. `trtripmate-lgtm/OTA` deposunda yeni bir GitHub Release oluştur (etiket örn. `M535v1.0.26`) ve `Firmwares/M535v1.0.26_usr.upgrade` dosyasını asset olarak yükle.
-2. `m535/latest.json` dosyasını güncelle:
+### 7.1 Yeni Sürüm Yayınlama (2-Katmanlı Hibrit A/B)
+1. `trtripmate-lgtm/OTA` deposunda yeni bir GitHub Release oluştur (etiket örn. `M535v1.2.1`) ve şu dosyaları asset olarak yükle:
+   - `Firmwares/M535v<ver>_app.gz` (~277 KB, hızlı A/B OTA için)
+   - `Firmwares/M535v<ver>_usr.upgrade` (~5.6 MB, eski cihazlardan yükseltme & SD/USB kurulum için)
+   - İlk kurulum/kurtarma gerekiyorsa `M535_rootfs_clean.sqfs` + `mtd_flash`
+2. `m535/latest.json` dosyasını güncelle (`tm_wota.inc` alan adları):
 ```json
 {
-  "version": "1.0.26",
-  "version_code": 100026,
-  "url": "https://github.com/trtripmate-lgtm/OTA/releases/download/M535v1.0.26/M535v1.0.26_usr.upgrade",
-  "sha256": "<SHA256_UPPERCASE>",
-  "size": 5853245,
-  "notes": "Kisa surum notu"
+  "ver_code": 100201,
+  "ver_str": "1.2.1",
+  "min_base_ver": 100200,
+  "url": "https://github.com/trtripmate-lgtm/OTA/releases/download/M535v1.2.1/M535v1.2.1_usr.upgrade",
+  "app_url": "https://github.com/trtripmate-lgtm/OTA/releases/download/M535v1.2.1/M535v1.2.1_app.gz",
+  "app_sha256": "<APP_GZ_SHA256_LOWERCASE>",
+  "changelog": "Kisa surum notu"
 }
 ```
-3. Cihazda **Ayarlar → Sistem → Yazılım Güncelleme → WI-FI OTA** yolundan Wi-Fi'ye bağlanılıp indir/kur seçildiğinde `wota_flash_mtd4()` `/tmp/ota_usr.upgrade` dosyasını SHA256 + boyut kontrolünden geçirip `/dev/mtd4`'e yazar ve yeniden başlatır.
+3. **Otomatik Seçim Mantığı (`wota_check_thread` / `wota_download_thread`):**
+   - Cihazda `v1.2.0+` Base (`TMOS_BASE_VER >= min_base_ver`) kuruluysa yalnızca `app_url` (`~277 KB`) indirilir, `wota_flash_ab_slot()` ile pasif 512 KB slota (Slot A ↔ Slot B) SHA-256 doğrulamalı ve atomik yazılır (~3 sn).
+   - Cihazda eski Base (`v1.1.2` veya öncesi) varsa otomatik olarak `url` (`M535v<ver>_usr.upgrade`) ile tam `/dev/mtd4` güncellemesi (`wota_flash_mtd4`) yapılır.
+4. `sd_creator/models.json` içindeki `v3` girdisini (`ver`, `file`, `url`, `sha256`, `rootfs_*`, `flasher_url`) güncelle; böylece `TMOS_Support_App` (USB ADB & SD Kart) yeni sürümü otomatik görür.
+
+### 7.2 Güncel Yayın (`v1.2.0`, 17 Aralık 2026)
+- **GitHub Release:** `https://github.com/trtripmate-lgtm/OTA/releases/tag/M535v1.2.0`
+- **`M535_TMOS` commit:** `23da488` (`main`)
+- **`TMOS_Support_App` handoff:** `C:\Users\murat\Projects\TMOS_Support_App\M535.md`
 
 ---
 
