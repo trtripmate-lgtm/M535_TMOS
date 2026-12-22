@@ -14,8 +14,8 @@
 #include <arpa/inet.h>
 #include "../tm_ab.h"
 
-#define M535_VER_STR      "1.2.3"
-#define M535_VER_CODE     100203u
+#define M535_VER_STR      "1.2.4"
+#define M535_VER_CODE     100204u
 #define M535_OTA_JSON_URL "https://raw.githubusercontent.com/trtripmate-lgtm/OTA/main/m535/latest.json"
 #define M535_WIFI_CONF    "/mnt/UDISK/wifi_sta.conf"
 #define M535_OTA_TMP      "/tmp/ota_usr.upgrade"
@@ -923,7 +923,7 @@ static void draw_wota(void)
             ftext(&F_B24, 42, 114, disp, T.fg);
         }
         tm_card(710, 90, 104, 54, 14, T.surface2, g_wota_show_psk ? T.accent : T.line, 2);
-        ftext_c(&F_B18, 762, 108, g_wota_show_psk ? "G\xC4\xB0ZLE" : "G\xC3\x96STER", T.fg);
+        ftext_c(&F_B18, 762, 108, g_wota_show_psk ? TR("G\xC4\xB0ZLE") : TR("G\xC3\x96STER"), T.fg);
 
         for (r = 0; r < 3; r++) {
             const char *ks = WKB_ROWS[g_wota_kb_mode][r];
@@ -941,11 +941,11 @@ static void draw_wota(void)
         tm_card(24, 382, 126, 68, 14, T.surface2, T.line, 2);
         ftext_c(&F_B22, 87, 405, g_wota_kb_mode == 0 ? "ABC" : (g_wota_kb_mode == 1 ? "123#" : "abc"), T.fg);
         tm_card(162, 382, 290, 68, 14, T.surface, T.line, 2);
-        ftext_c(&F_B22, 307, 405, "BO\xC5\x9ELUK", T.mute);
+        ftext_c(&F_B22, 307, 405, TR("BO\xC5\x9ELUK"), T.mute);
         tm_card(464, 382, 136, 68, 14, T.surface2, T.line, 2);
-        ftext_c(&F_B22, 532, 405, "S\xC4\xB0L", T.red);
+        ftext_c(&F_B22, 532, 405, TR("S\xC4\xB0L"), T.red);
         tm_card(612, 382, 218, 68, 14, T.accent, T.accent, 2);
-        ftext_c(&F_B24, 721, 404, "BA\xC4\x9ELAN", T.on_accent);
+        ftext_c(&F_B24, 721, 404, TR("BA\xC4\x9ELAN"), T.on_accent);
         return;
     }
 
@@ -964,14 +964,14 @@ static void draw_wota(void)
             ftext(&F_B18, 808 - ftext_w(&F_B18, b), y + 22, b, g_wota_nets[idx].saved ? T.accent_text : T.mute);
         }
         tm_card(24, 412, 180, 52, 14, T.surface2, T.line, 2);
-        ftext_c(&F_B22, 114, 427, "YEN\xC4\xB0LE", T.fg);
+        ftext_c(&F_B22, 114, 427, TR("YEN\xC4\xB0LE"), T.fg);
         if (g_wota_page > 0) {
             tm_card(530, 412, 140, 52, 14, T.surface2, T.line, 2);
-            ftext_c(&F_B22, 600, 427, "< \xC3\x96NCEK\xC4\xB0", T.fg);
+            ftext_c(&F_B22, 600, 427, TR("< \xC3\x96NCEK\xC4\xB0"), T.fg);
         }
         if (start + 4 < g_wota_net_n) {
             tm_card(690, 412, 140, 52, 14, T.surface2, T.line, 2);
-            ftext_c(&F_B22, 760, 427, "SONRAK\xC4\xB0 >", T.fg);
+            ftext_c(&F_B22, 760, 427, TR("SONRAK\xC4\xB0 >"), T.fg);
         }
         return;
     }
@@ -985,9 +985,9 @@ static void draw_wota(void)
     if (g_wota_st == WOTA_ST_READY) {
         ftext(&F_B22, 48, 210, g_wota_new_log, T.accent_text);
         tm_card(24, 392, 392, 68, 16, T.surface2, T.line, 3);
-        ftext_c(&F_B22, 220, 415, "A\xC4\x9E SE\xC3\x87", T.fg);
+        ftext_c(&F_B22, 220, 415, TR("A\xC4\x9E SE\xC3\x87"), T.fg);
         tm_card(438, 392, 392, 68, 16, T.accent, T.accent, 3);
-        ftext_c(&F_B24, 634, 414, "\xC4\xB0ND\xC4\xB0R VE KUR", T.on_accent);
+        ftext_c(&F_B24, 634, 414, TR("\xC4\xB0ND\xC4\xB0R VE KUR"), T.on_accent);
     } else if (g_wota_st == WOTA_ST_DL || g_wota_st == WOTA_ST_FLASH) {
         int pct = g_wota_dl_pct < 0 ? 0 : (g_wota_dl_pct > 100 ? 100 : g_wota_dl_pct);
         int fw = (758 * pct) / 100;
@@ -1000,9 +1000,9 @@ static void draw_wota(void)
         }
     } else if (g_wota_st == WOTA_ST_ERR || g_wota_st == WOTA_ST_UPTODATE) {
         tm_card(24, 392, 392, 68, 16, T.surface2, T.line, 3);
-        ftext_c(&F_B22, 220, 415, "A\xC4\x9E SE\xC3\x87", T.fg);
+        ftext_c(&F_B22, 220, 415, TR("A\xC4\x9E SE\xC3\x87"), T.fg);
         tm_card(438, 392, 392, 68, 16, T.accent, T.accent, 3);
-        ftext_c(&F_B22, 634, 415, "TEKRAR KONTROL ET", T.on_accent);
+        ftext_c(&F_B22, 634, 415, TR("TEKRAR KONTROL ET"), T.on_accent);
     }
 }
 

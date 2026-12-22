@@ -443,7 +443,7 @@ static void break_poll(void)
                 mode = M_BREAK_MODAL;
                 dirty = 1;
             } else {
-                show_toast("MOLA ZAMANI!");
+                show_toast(TR("MOLA ZAMANI!"));
             }
         }
     } else {
@@ -729,7 +729,7 @@ static void draw_toast(void)
         char nb[12];
         icon(&IC_gunduz_36, bx + 16, by + (bh - 36) / 2, T.accent);
         rect(bx + 66, by + 16, 2, bh - 32, T.line);
-        ftext(&F_B14, bx + 80, by + 12, "PARLAKLIK", T.mute);
+        ftext(&F_B14, bx + 80, by + 12, TR("PARLAKLIK"), T.mute);
         snprintf(nb, sizeof nb, "%%%d", g_toast_bri);
         ftext(&F_B28, bx + 80, by + 32, nb, T.fg);
         {
@@ -746,7 +746,7 @@ static void draw_toast(void)
         hz_well(bx + 14, by + 17, 40, 40, 12, T.chip);
         icon(&IC_check_24, bx + 22, by + 25, T.accent);
         rect(bx + 66, by + 16, 2, bh - 32, T.line);
-        ftext(&F_B14, bx + 80, by + 12, "B\xC4\xB0LG\xC4\xB0", T.mute);
+        ftext(&F_B14, bx + 80, by + 12, TR("B\xC4\xB0LG\xC4\xB0"), T.mute);
         ftext(f, bx + 80, by + 34, g_toast, T.fg);
     }
 }
@@ -1256,7 +1256,7 @@ static void draw_menu_v3(int style)
         }
         icon(&IC_cast_48, rx + 30, ry + 32, c_fg);
         ftext(&F_B34, rx + 30, ry + 102, "Ride Play", c_fg);
-        ftext(&F_B18, rx + 30, ry + 146, "Kablosuz Yans\xC4\xB1tma", c_mute);
+        ftext(&F_B18, rx + 30, ry + 146, TR("Kablosuz Yans\xC4\xB1tma"), c_mute);
         rrect(rx + 30, ry + 188, 124, 34, 17, night ? hz_shade(c_card, 12) : hz_shade(c_bg, -6), night ? hz_shade(c_card, 12) : hz_shade(c_bg, -6), c_line, 1);
         disc(rx + 48, ry + 205, 5, st_dot, 0);
         ftext(&F_B18, rx + 62, ry + 195, st_lbl, c_fg);
@@ -1579,9 +1579,9 @@ static void draw_rideplay(void)
 
     /* Alt bilgi karti: BT Adi + Device ID */
     tm_card(24, 354, 806, 108, 18, T.surface, T.line, 3);
-    ftext(&F_B14, 48, 368, "BLUETOOTH ADI", T.mute);
+    ftext(&F_B14, 48, 368, TR("BLUETOOTH ADI"), T.mute);
     ftext(&F_B24, 48, 388, bt_name, T.fg);
-    ftext(&F_B14, 440, 368, "C\xC4\xB0HAZ ID  \xC2\xB7  WI-FI AP", T.mute);
+    ftext(&F_B14, 440, 368, TR("C\xC4\xB0HAZ ID  \xC2\xB7  WI-FI AP"), T.mute);
     snprintf(b, sizeof b, "%s  \xC2\xB7  192.168.169.1", dev_id);
     ftext(&F_B22, 440, 390, b, T.accent_text);
     draw_toast();
@@ -1787,8 +1787,8 @@ static void draw_sub(void)
             snprintf(b, sizeof b, "%d / %d", g_dashsel + 1, dash_tot);
         }
         ftext(&F_B18, 28, 392, b, T.accent_text);
-        ftext(&F_B28, 102, 386, DASH_NAMES[g_dashsel], T.fg);
-        ftext(&F_B18, 102, 424, DASH_DESC[g_dashsel], T.mute);
+        ftext(&F_B28, 102, 386, TR(DASH_NAMES[g_dashsel]), T.fg);
+        ftext(&F_B18, 102, 424, TR(DASH_DESC[g_dashsel]), T.mute);
         tm_card(590, 394, 240, 64, 18, T.accent, T.accent, 2);
         ftext_c(&F_B24, 710, 414, TR("\xC4\xB0LER\xC4\xB0"), T.on_accent);
     } else if (g_sub == SUB_THEME) {
@@ -1816,52 +1816,52 @@ static void draw_sub(void)
     } else if (g_sub == SUB_NIGHT) {
         draw_topbar(TR("GECE MODU"), 1);
         snprintf(b, sizeof b, "%02d:%02d - %02d:%02d", g_night_start / 60, g_night_start % 60, g_night_end / 60, g_night_end % 60);
-        draw_sub_left(&IC_gece_36, "Gece Modu", "Otomatik saat", "aral\xC4\xB1\xC4\x9F\xC4\xB1 (10 dk ad\xC4\xB1m)", b, 0);
+        draw_sub_left(&IC_gece_36, TR("Gece Modu"), TR("Otomatik saat"), TR("aral\xC4\xB1\xC4\x9F\xC4\xB1 (10 dk ad\xC4\xB1m)"), b, 0);
         /* Baslangic saati */
         tm_card(304, 82, 526, 112, 18, T.surface, T.line, 3);
-        ftext(&F_B22, 326, 100, "Gece Ba\xC5\x9Flang\xC4\xB1\xC3\xA7", T.mute);
+        ftext(&F_B22, 326, 100, TR("Gece Ba\xC5\x9Flang\xC4\xB1\xC3\xA7"), T.mute);
         snprintf(b, sizeof b, "%02d:%02d", g_night_start / 60, g_night_start % 60);
         ftext(&F_S40, 326, 134, b, T.accent_text);
         tm_card(614, 108, 88, 60, 14, T.surface2, T.line, 3); ftext_c(&F_B28, 658, 124, "<", T.fg);
         tm_card(720, 108, 88, 60, 14, T.surface2, T.line, 3); ftext_c(&F_B28, 764, 124, ">", T.fg);
         /* Bitis saati */
         tm_card(304, 214, 526, 112, 18, T.surface, T.line, 3);
-        ftext(&F_B22, 326, 232, "Gece Biti\xC5\x9F", T.mute);
+        ftext(&F_B22, 326, 232, TR("Gece Biti\xC5\x9F"), T.mute);
         snprintf(b, sizeof b, "%02d:%02d", g_night_end / 60, g_night_end % 60);
         ftext(&F_S40, 326, 266, b, T.accent_text);
         tm_card(614, 240, 88, 60, 14, T.surface2, T.line, 3); ftext_c(&F_B28, 658, 256, "<", T.fg);
         tm_card(720, 240, 88, 60, 14, T.surface2, T.line, 3); ftext_c(&F_B28, 764, 256, ">", T.fg);
         /* Gece parlakligi */
         tm_card(304, 346, 526, 112, 18, T.surface, T.line, 3);
-        ftext(&F_B22, 326, 364, "Gece Parlakl\xC4\xB1\xC4\x9F\xC4\xB1", T.mute);
+        ftext(&F_B22, 326, 364, TR("Gece Parlakl\xC4\xB1\xC4\x9F\xC4\xB1"), T.mute);
         snprintf(b, sizeof b, "%%%d", g_night_bri);
         ftext(&F_S40, 326, 398, b, T.accent_text);
         tm_card(614, 372, 88, 60, 14, T.surface2, T.line, 3); ftext_c(&F_B28, 658, 388, "-", T.fg);
         tm_card(720, 372, 88, 60, 14, T.surface2, T.line, 3); ftext_c(&F_B28, 764, 388, "+", T.fg);
     } else if (g_sub == SUB_SHORTCUT) {
         draw_topbar("KISAYOL TU\xC5\x9EU", 1);
-        draw_sub_left(&IC_hedef_36, "K\xC4\xB1sayol Tu\xC5\x9Fu", "CarPlay \xC3\xBCst\xC3\xBCnde", "y\xC3\xBCzen geri/men\xC3\xBC tu\xC5\x9Fu", g_float_btn ? "A\xC3\xA7\xC4\xB1k" : "Kapal\xC4\xB1", 0);
-        draw_opt_card(304, 82, 254, 180, "A\xC3\xA7\xC4\xB1k", "Y\xC3\xBCzen buton g\xC3\xB6ster", g_float_btn == 1);
-        draw_opt_card(576, 82, 254, 180, "Kapal\xC4\xB1", "Tam ekran CarPlay", g_float_btn == 0);
+        draw_sub_left(&IC_hedef_36, TR("K\xC4\xB1sayol Tu\xC5\x9Fu"), TR("CarPlay \xC3\xBCst\xC3\xBCnde"), TR("y\xC3\xBCzen geri/men\xC3\xBC tu\xC5\x9Fu"), TR(g_float_btn ? "A\xC3\xA7\xC4\xB1k" : "Kapal\xC4\xB1"), 0);
+        draw_opt_card(304, 82, 254, 180, TR("A\xC3\xA7\xC4\xB1k"), TR("Y\xC3\xBCzen buton g\xC3\xB6ster"), g_float_btn == 1);
+        draw_opt_card(576, 82, 254, 180, TR("Kapal\xC4\xB1"), TR("Tam ekran CarPlay"), g_float_btn == 0);
     } else if (g_sub == SUB_FOCUS) {
         draw_topbar(TR("ODAKLANMA MODU"), 1);
-        draw_sub_left(&IC_odak_36, TR("Odaklanma Modu"), "Ana ekranda ODAK", "tu\xC5\x9Funa 2 sn bas\xC4\xB1l\xC4\xB1 tut", g_focus_enabled ? TR("A\xC3\xA7\xC4\xB1k") : TR("Kapal\xC4\xB1"), 0);
-        draw_opt_card(304, 82, 254, 160, "A\xC3\xA7\xC4\xB1k", "2 sn bas\xC4\xB1l\xC4\xB1 tutma aktif", g_focus_enabled == 1);
-        draw_opt_card(576, 82, 254, 160, "Kapal\xC4\xB1", "Devre d\xC4\xB1\xC5\x9F\xC4\xB1", g_focus_enabled == 0);
+        draw_sub_left(&IC_odak_36, TR("Odaklanma Modu"), TR("Ana ekranda ODAK"), TR("tu\xC5\x9Funa 2 sn bas\xC4\xB1l\xC4\xB1 tut"), g_focus_enabled ? TR("A\xC3\xA7\xC4\xB1k") : TR("Kapal\xC4\xB1"), 0);
+        draw_opt_card(304, 82, 254, 160, TR("A\xC3\xA7\xC4\xB1k"), TR("2 sn bas\xC4\xB1l\xC4\xB1 tutma aktif"), g_focus_enabled == 1);
+        draw_opt_card(576, 82, 254, 160, TR("Kapal\xC4\xB1"), TR("Devre d\xC4\xB1\xC5\x9F\xC4\xB1"), g_focus_enabled == 0);
         tm_card(304, 266, 526, 72, 18, T.accent, T.accent, 3);
-        ftext_c(&F_B24, 567, 290, "EKRAN I\xC5\x9EI\xC4\x9EINI \xC5\x9E\xC4\xB0MD\xC4\xB0 KAPAT", T.on_accent);
+        ftext_c(&F_B24, 567, 290, TR("EKRAN I\xC5\x9EI\xC4\x9EINI \xC5\x9E\xC4\xB0MD\xC4\xB0 KAPAT"), T.on_accent);
     } else if (g_sub == SUB_COCKPIT) {
         int show_tpms_opt = g_tpms_enabled;
         int any_on = g_cockpit_mola || (show_tpms_opt && g_cockpit_tpms);
         int py = show_tpms_opt ? 268 : 206;
         int ph = 456 - py;
         draw_topbar(TR("TM KOKP\xC4\xB0T"), 1);
-        draw_sub_left(&IC_mola_30, "TM Kokpit", "CarPlay \xC3\xBCst\xC3\xBCnde", show_tpms_opt ? "Mola ve TPMS \xC3\xA7" "enti\xC4\x9Fi" : "mola s\xC3\xBCresi \xC3\xA7" "enti\xC4\x9Fi", any_on ? TR("A\xC3\xA7\xC4\xB1k") : TR("Kapal\xC4\xB1"), 0);
+        draw_sub_left(&IC_mola_30, "TM Kokpit", TR("CarPlay \xC3\xBCst\xC3\xBCnde"), show_tpms_opt ? TR("Mola ve TPMS \xC3\xA7" "enti\xC4\x9Fi") : TR("mola s\xC3\xBCresi \xC3\xA7" "enti\xC4\x9Fi"), any_on ? TR("A\xC3\xA7\xC4\xB1k") : TR("Kapal\xC4\xB1"), 0);
         /* Ust sira: Acik | Kapali | Ortala yan yana */
-        draw_opt_card(304, 82, 166, 108, TR("A\xC3\xA7\xC4\xB1k"), "\xC3\x87" "entik aktif", any_on);
-        draw_opt_card(484, 82, 166, 108, TR("Kapal\xC4\xB1"), "Gizle", !any_on);
+        draw_opt_card(304, 82, 166, 108, TR("A\xC3\xA7\xC4\xB1k"), TR("\xC3\x87" "entik aktif"), any_on);
+        draw_opt_card(484, 82, 166, 108, TR("Kapal\xC4\xB1"), TR("Gizle"), !any_on);
         tm_card(664, 82, 166, 108, 18, T.surface, (g_notch_cx == CW / 2) ? T.line : T.accent, 3);
-        ftext_c(&F_B24, 747, 114, "Ortala", (g_notch_cx == CW / 2) ? T.mute : T.accent_text);
+        ftext_c(&F_B24, 747, 114, TR("Ortala"), (g_notch_cx == CW / 2) ? T.mute : T.accent_text);
         ftext_c(&F_B14, 747, 150, (g_notch_cx == CW / 2) ? "ORTADA" : "MERKEZE AL", T.mute);
         /* TPMS aciksa Mola / TPMS secim satiri */
         if (show_tpms_opt) {
@@ -1872,7 +1872,7 @@ static void draw_sub(void)
         }
         /* Alt bolum: Canli TM Kokpit onizlemesi */
         tm_card(304, py, 526, ph, 18, T.surface, T.line, 3);
-        ftext(&F_B14, 324, py + 12, "TM KOKP\xC4\xB0T \xC3\x96N\xC4\xB0ZLEME (CARPLAY)", T.mute);
+        ftext(&F_B14, 324, py + 12, TR("TM KOKP\xC4\xB0T \xC3\x96N\xC4\xB0ZLEME (CARPLAY)"), T.mute);
         {
             int sx = 324, sy = py + 34, sw = 486, sh = ph - 48;
             hz_well(sx, sy, sw, sh, 14, 0xFF0D1420u);
@@ -1902,7 +1902,7 @@ static void draw_sub(void)
         draw_topbar("MOLA HATIRLATICISI", 1);
         if (BREAK_MINS[g_break_idx] == 0) snprintf(b, sizeof b, "Kapal\xC4\xB1");
         else snprintf(b, sizeof b, "%d dk", BREAK_MINS[g_break_idx]);
-        draw_sub_left(&IC_mola_30, "Mola Uyar\xC4\xB1s\xC4\xB1", "Belirlenen s\xC3\xBCrede", "mola uyar\xC4\xB1s\xC4\xB1 verir", b, 0);
+        draw_sub_left(&IC_mola_30, TR("Mola Uyar\xC4\xB1s\xC4\xB1"), TR("Belirlenen s\xC3\xBCrede"), TR("mola uyar\xC4\xB1s\xC4\xB1 verir"), b, 0);
         for (i = 0; i < 6; i++) {
             int col = i % 2, row = i / 2;
             if (BREAK_MINS[i] == 0) snprintf(b, sizeof b, "Kapal\xC4\xB1");
@@ -1911,9 +1911,9 @@ static void draw_sub(void)
         }
     } else if (g_sub == SUB_TPMS) {
         draw_topbar(TR("LAST\xC4\xB0K BASINCI"), 1);
-        draw_sub_left(&IC_lastik_36, "Lastik Bas\xC4\xB1nc\xC4\xB1", "BLE TPMS takibi", "S\xC3\xBCr\xC3\xBC\xC5\x9F ve TM Kokpit", g_tpms_enabled ? TR("A\xC3\xA7\xC4\xB1k") : TR("Kapal\xC4\xB1"), 0);
-        draw_opt_card(304, 82, 254, 160, TR("A\xC3\xA7\xC4\xB1k"), "TPMS takibi aktif", g_tpms_enabled == 1);
-        draw_opt_card(576, 82, 254, 160, TR("Kapal\xC4\xB1"), "TPMS gizli / kapal\xC4\xB1", g_tpms_enabled == 0);
+        draw_sub_left(&IC_lastik_36, TR("Lastik Bas\xC4\xB1nc\xC4\xB1"), TR("BLE TPMS takibi"), TR("S\xC3\xBCr\xC3\xBC\xC5\x9F ve TM Kokpit"), g_tpms_enabled ? TR("A\xC3\xA7\xC4\xB1k") : TR("Kapal\xC4\xB1"), 0);
+        draw_opt_card(304, 82, 254, 160, TR("A\xC3\xA7\xC4\xB1k"), TR("TPMS takibi aktif"), g_tpms_enabled == 1);
+        draw_opt_card(576, 82, 254, 160, TR("Kapal\xC4\xB1"), TR("TPMS gizli / kapal\xC4\xB1"), g_tpms_enabled == 0);
         tm_card(304, 266, 526, 150, 18, T.surface, T.line, 3);
         ftext(&F_B24, 330, 292, g_tpms_enabled ? "Sens\xC3\xB6r Durumu: Bekleniyor" : "TPMS Takibi Kapal\xC4\xB1", g_tpms_enabled ? T.fg : T.mute);
         ftext(&F_B22, 330, 336, "\xC3\x96n: -- bar   |   Arka: -- bar", T.mute);
@@ -1980,18 +1980,18 @@ static void draw_sub(void)
     } else if (g_sub == SUB_UPDATE) {
         int has_upd = (access("/mnt/extsd/usr.upgrade", F_OK) == 0);
         draw_topbar(TR("YAZILIM G\xC3\x9CNCELLEME"), 1);
-        draw_sub_left(&IC_guncel_36, "G\xC3\xBCncelleme", "Wi-Fi OTA veya", "SD kart ile g\xC3\xBCncelle", "v" M535_VER_STR, 0);
+        draw_sub_left(&IC_guncel_36, TR("G\xC3\xBCncelleme"), TR("Wi-Fi OTA veya"), TR("SD kart ile g\xC3\xBCncelle"), "v" M535_VER_STR, 0);
         tm_card(304, 82, 526, 174, 18, T.surface, has_upd ? T.good : T.line, 3);
         ftext(&F_B24, 332, 110, has_upd ? "SD kartta usr.upgrade bulundu" : "SD kartta g\xC3\xBCncelleme paketi yok", T.fg);
         ftext(&F_B22, 332, 152, has_upd ? "Kurmak i\xC3\xA7in bu karta dokunun" : "Beklenen: /mnt/extsd/usr.upgrade", has_upd ? T.good : T.mute);
         tm_card(304, 274, 526, 84, 18, T.accent, T.accent, 3);
-        ftext_c(&F_B24, 567, 304, "WI-FI OTA (\xC4\xB0NTERNETTEN G\xC3\x9CNCELLE)", T.on_accent);
+        ftext_c(&F_B24, 567, 304, TR("WI-FI OTA (\xC4\xB0NTERNETTEN G\xC3\x9CNCELLE)"), T.on_accent);
     } else if (g_sub == SUB_WOTA) {
         draw_wota();
     } else if (g_sub == SUB_SDFMT) {
         int sd_ok = (access("/dev/mmcblk0p1", F_OK) == 0 || access("/dev/mmcblk0", F_OK) == 0);
         draw_topbar(TR("SD B\xC4\xB0\xC3\x87\xC4\xB0MLEND\xC4\xB0R"), 1);
-        draw_sub_left(&IC_sd_28, TR("SD Bi\xC3\xA7imlendir"), "Karttaki t\xC3\xBCm veriler", "silinecektir", sd_ok ? "FAT32" : "Kart Yok", 1);
+        draw_sub_left(&IC_sd_28, TR("SD Bi\xC3\xA7imlendir"), TR("Karttaki t\xC3\xBCm veriler"), TR("silinecektir"), sd_ok ? "FAT32" : TR("Kart Yok"), 1);
         tm_card(304, 82, 526, 180, 18, T.night ? 0xFF2A0C0Au : 0xFFFBE0DEu, T.red, 3);
         hz_well(330, 108, 56, 56, 14, T.chip);
         icon(&IC_sd_28, 344, 122, T.red);
@@ -2001,14 +2001,14 @@ static void draw_sub(void)
         ftext_c(&F_B24, 567, 310, TR("SD KARTI B\xC4\xB0\xC3\x87\xC4\xB0MLEND\xC4\xB0R"), sd_ok ? 0xFFFFFFFFu : T.mute);
     } else if (g_sub == SUB_RESET) {
         draw_topbar(TR("FABR\xC4\xB0KA AYARLARI"), 1);
-        draw_sub_left(&IC_sifirla_36, "Fabrika Ayarlar\xC4\xB1", "T\xC3\xBCm TMOS tercihleri", "varsay\xC4\xB1lana d\xC3\xB6ner", "S\xC4\xB1" "f\xC4\xB1rla", 1);
+        draw_sub_left(&IC_sifirla_36, TR("Fabrika Ayarlar\xC4\xB1"), TR("T\xC3\xBCm TMOS tercihleri"), TR("varsay\xC4\xB1lana d\xC3\xB6ner"), TR("S\xC4\xB1" "f\xC4\xB1rla"), 1);
         tm_card(304, 82, 526, 180, 18, T.night ? 0xFF2A0C0Au : 0xFFFBE0DEu, T.red, 3);
         hz_well(330, 108, 56, 56, 14, T.chip);
         icon(&IC_sifirla_36, 340, 118, T.red);
-        ftext(&F_B24, 404, 112, "Varsay\xC4\xB1lan ayarlara d\xC3\xB6n\xC3\xBCls\xC3\xBCn m\xC3\xBC?", T.fg);
+        ftext(&F_B24, 404, 112, TR("Varsay\xC4\xB1lan ayarlara d\xC3\xB6n\xC3\xBCls\xC3\xBCn m\xC3\xBC?"), T.fg);
         ftext(&F_B22, 404, 148, "Tema, mola, parlakl\xC4\xB1k s\xC4\xB1" "f\xC4\xB1rlan\xC4\xB1r.", T.mute);
         tm_card(304, 286, 526, 72, 18, T.red, T.red, 3);
-        ftext_c(&F_B24, 567, 310, "FABR\xC4\xB0KA AYARLARINA D\xC3\x96N", 0xFFFFFFFFu);
+        ftext_c(&F_B24, 567, 310, TR("FABR\xC4\xB0KA AYARLARINA D\xC3\x96N"), 0xFFFFFFFFu);
     }
     draw_toast();
 }
@@ -2025,7 +2025,7 @@ static void draw_bright(void)
     else if (prev_mode == M_SUB) draw_sub();
     else draw_menu();
     tm_card(BRI_CARD[0], BRI_CARD[1], BRI_CARD[2], BRI_CARD[3], 22, T.surface, T.accent, 3);
-    ftext(&F_B28, BRI_CARD[0] + 32, BRI_CARD[1] + 24, "EKRAN PARLAKLI\xC4\x9EI", T.fg);
+    ftext(&F_B28, BRI_CARD[0] + 32, BRI_CARD[1] + 24, TR("EKRAN PARLAKLI\xC4\x9EI"), T.fg);
     snprintf(b, sizeof b, "%%%d", g_bri);
     ftext(&F_S40, BRI_CARD[0] + BRI_CARD[2] - 32 - ftext_w(&F_S40, b), BRI_CARD[1] + 18, b, T.accent_text);
     hz_well(bx - 10, by - 8, 10 * bw + 9 * gap + 20, 82, 14, T.track);
@@ -2052,9 +2052,9 @@ static void draw_break_modal(void)
     ftext(&F_B28, BRK_CARD[0] + 98, BRK_CARD[1] + 34, "MOLA ZAMANI", T.fg);
     ftext(&F_B22, BRK_CARD[0] + 32, BRK_CARD[1] + 102, "S\xC3\xBCr\xC3\xBC\xC5\x9F g\xC3\xBCvenli\xC4\x9Fi i\xC3\xA7in k\xC4\xB1sa bir mola verin.", T.mute);
     tm_card(BRK_SNOOZE[0], BRK_SNOOZE[1], BRK_SNOOZE[2], BRK_SNOOZE[3], 14, T.accent, T.accent, 3);
-    ftext_c(&F_B24, BRK_SNOOZE[0] + BRK_SNOOZE[2] / 2, BRK_SNOOZE[1] + 14, "30 DK ERTELE", T.on_accent);
+    ftext_c(&F_B24, BRK_SNOOZE[0] + BRK_SNOOZE[2] / 2, BRK_SNOOZE[1] + 14, TR("30 DK ERTELE"), T.on_accent);
     tm_card(BRK_RESET[0], BRK_RESET[1], BRK_RESET[2], BRK_RESET[3], 14, T.surface2, T.line, 3);
-    ftext_c(&F_B24, BRK_RESET[0] + BRK_RESET[2] / 2, BRK_RESET[1] + 14, "SIFIRLA", T.fg);
+    ftext_c(&F_B24, BRK_RESET[0] + BRK_RESET[2] / 2, BRK_RESET[1] + 14, TR("SIFIRLA"), T.fg);
 }
 
 #define NOTCH_W  ((g_cockpit_mola && g_tpms_enabled && g_cockpit_tpms) ? 316 : 192)
@@ -2260,9 +2260,9 @@ static void handle_touch(int st, int rx, int ry)
                 else if (hit == H_MODE) {
                     g_theme_mode = (g_theme_mode + 1) % 3;
                     apply_theme(1); cfg_save();
-                    show_toast("G\xC3\xB6r\xC3\xBCn\xC3\xBCm: %s", MODE_NAMES[g_theme_mode]);
+                    show_toast(TR("G\xC3\xB6r\xC3\xBCn\xC3\xBCm: %s"), TR(MODE_NAMES[g_theme_mode]));
                 } else if (hit == H_FOCUS) {
-                    show_toast(g_focus_enabled ? "Ekran\xC4\xB1 kapatmak i\xC3\xA7in 2 sn bas\xC4\xB1l\xC4\xB1 tutun" : "Odaklanma modu kapal\xC4\xB1");
+                    show_toast(g_focus_enabled ? TR("Ekran\xC4\xB1 kapatmak i\xC3\xA7in 2 sn bas\xC4\xB1l\xC4\xB1 tutun") : TR("Odaklanma modu kapal\xC4\xB1"));
                 } else if (hit == H_MOLA) {
                     g_sub = SUB_BREAK; mode = M_SUB;
                 } else if (hit == H_BADGE) {
@@ -2271,7 +2271,7 @@ static void handle_touch(int st, int rx, int ry)
                     } else {
                         g_theme_mode = (g_theme_mode + 1) % 3;
                         apply_theme(1); cfg_save();
-                        show_toast("G\xC3\xB6r\xC3\xBCn\xC3\xBCm: %s", MODE_NAMES[g_theme_mode]);
+                        show_toast(TR("G\xC3\xB6r\xC3\xBCn\xC3\xBCm: %s"), TR(MODE_NAMES[g_theme_mode]));
                     }
                 } else if (hit == H_SET) {
                     mode = M_SETTINGS;
@@ -2296,9 +2296,9 @@ static void handle_touch(int st, int rx, int ry)
                         if (g_link_mode) start_androidauto();
                         else start_carplay();
                     } else if (hit_m != g_link_mode) {
-                        show_toast("Mod ge\xC3\xA7i\xC5\x9Fi i\xC3\xA7in 2 sn bas\xC4\xB1l\xC4\xB1 tutun");
+                        show_toast(TR("Mod ge\xC3\xA7i\xC5\x9Fi i\xC3\xA7in 2 sn bas\xC4\xB1l\xC4\xB1 tutun"));
                     } else {
-                        show_toast("Ba\xC4\x9Flant\xC4\xB1 bekleniyor...");
+                        show_toast(TR("Ba\xC4\x9Flant\xC4\xB1 bekleniyor..."));
                     }
                     return;
                 }
@@ -2361,7 +2361,7 @@ static void handle_touch(int st, int rx, int ry)
                     g_ds_flow = 1; g_sub = SUB_THEME; dirty = 1;
                 } else if (inrect(x, y, 108, 84, 638, 290)) {
                     g_dash = g_dashsel; cfg_save();
-                    show_toast("Tema: %s", DASH_NAMES[g_dash]);
+                    show_toast(TR("Tema: %s"), TR(DASH_NAMES[g_dash]));
                 }
             } else if (g_sub == SUB_THEME) {
                 for (i = 0; i < 12; i++) {
@@ -2377,7 +2377,7 @@ static void handle_touch(int st, int rx, int ry)
                 }
                 if (inrect(x, y, 646, 376, 184, 74)) {
                     g_sub = SUB_NONE; g_ds_flow = 0; mode = M_SETTINGS;
-                    show_toast("Tema kaydedildi");
+                    show_toast(TR("Tema kaydedildi"));
                 }
             } else if (g_sub == SUB_NIGHT) {
                 if (inrect(x, y, 614, 108, 88, 60)) { g_night_start = (g_night_start + 1440 - 10) % 1440; apply_theme(1); cfg_save(); }
@@ -2432,7 +2432,7 @@ static void handle_touch(int st, int rx, int ry)
                         sync();
                         reboot(RB_AUTOBOOT);
                     } else {
-                        show_toast("SD g\xC3\xBCncelleme hatas\xC4\xB1");
+                        show_toast(TR("SD g\xC3\xBCncelleme hatas\xC4\xB1"));
                     }
                 }
             } else if (g_sub == SUB_WOTA) {
@@ -2442,14 +2442,14 @@ static void handle_touch(int st, int rx, int ry)
                     const char *dev = (access("/dev/mmcblk0p1", F_OK) == 0) ? "/dev/mmcblk0p1" :
                                       ((access("/dev/mmcblk0", F_OK) == 0) ? "/dev/mmcblk0" : NULL);
                     if (!dev) {
-                        show_toast("SD kart tak\xC4\xB1l\xC4\xB1 de\xC4\x9Fil!");
+                        show_toast(TR("SD kart tak\xC4\xB1l\xC4\xB1 de\xC4\x9Fil!"));
                     } else {
                         char cmd[320];
                         int rc, bfd, ok = 0, leftover = 0;
                         FILE *tf;
                         DIR *dd;
                         struct dirent *de;
-                        show_toast("SD kart bi\xC3\xA7imlendiriliyor...");
+                        show_toast(TR("SD kart bi\xC3\xA7imlendiriliyor..."));
                         redraw();
                         sync();
                         system("umount /mnt/extsd >/dev/null 2>&1; umount -f /mnt/extsd >/dev/null 2>&1; umount -l /mnt/extsd >/dev/null 2>&1; umount -f /dev/mmcblk0p1 >/dev/null 2>&1; umount -f /dev/mmcblk0 >/dev/null 2>&1");
@@ -2487,7 +2487,7 @@ static void handle_touch(int st, int rx, int ry)
                             }
                         }
                         L("SDFMT dev=%s rc=%d leftover=%d ok=%d", dev, rc, leftover, ok);
-                        show_toast(ok ? "SD kart FAT32 bi\xC3\xA7imlendirildi" : "SD bi\xC3\xA7imlendirme hatas\xC4\xB1");
+                        show_toast(ok ? TR("SD kart FAT32 bi\xC3\xA7imlendirildi") : TR("SD bi\xC3\xA7imlendirme hatas\xC4\xB1"));
                     }
                     dirty = 1;
                 }
@@ -2499,7 +2499,7 @@ static void handle_touch(int st, int rx, int ry)
                     break_reset(BREAK_MINS[g_break_idx]);
                     cfg_save();
                     g_sub = SUB_NONE; mode = M_SETTINGS;
-                    show_toast("Fabrika ayarlar\xC4\xB1na d\xC3\xB6n\xC3\xBCld\xC3\xBC");
+                    show_toast(TR("Fabrika ayarlar\xC4\xB1na d\xC3\xB6n\xC3\xBCld\xC3\xBC"));
                 }
             }
         }
@@ -2522,10 +2522,10 @@ static void handle_touch(int st, int rx, int ry)
         if (st == 0) {
             if (inrect(x, y, BRK_SNOOZE[0], BRK_SNOOZE[1], BRK_SNOOZE[2], BRK_SNOOZE[3])) {
                 break_reset(30); mode = prev_mode; dirty = 1;
-                show_toast("Mola 30 dk ertelendi");
+                show_toast(TR("Mola 30 dk ertelendi"));
             } else if (inrect(x, y, BRK_RESET[0], BRK_RESET[1], BRK_RESET[2], BRK_RESET[3])) {
                 break_reset(BREAK_MINS[g_break_idx]); mode = prev_mode; dirty = 1;
-                show_toast("Mola s\xC4\xB1" "f\xC4\xB1rland\xC4\xB1");
+                show_toast(TR("Mola s\xC4\xB1" "f\xC4\xB1rland\xC4\xB1"));
             }
         }
     } else if (mode == M_CARPLAY) {
