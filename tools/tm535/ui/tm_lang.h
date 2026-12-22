@@ -3,7 +3,7 @@
 #define TM_LANG_H
 #include <stdint.h>
 typedef struct { uint32_t h; const char *s; } tm_tr_t;
-static const tm_tr_t TR_en[899] = {
+static const tm_tr_t TR_en[901] = {
   {0x0044582Au, "Format and manual setting option."},
   {0x0069B9D4u, "Backing up current system to SD card..."},
   {0x00B741D6u, "Hold FOCUS on home"},
@@ -192,6 +192,7 @@ static const tm_tr_t TR_en[899] = {
   {0x34B69552u, "Device speaker"},
   {0x34EE2489u, "WI-FI SHARING ON"},
   {0x35238774u, "Plays a short beep"},
+  {0x35B9AC11u, "Sea-reflected clock & 4 light cycles"},
   {0x364088F7u, "DD / MM / YYYY"},
   {0x37872DF8u, "Factory Reset"},
   {0x379643C1u, "RESET"},
@@ -530,6 +531,7 @@ static const tm_tr_t TR_en[899] = {
   {0x971034DCu, "CANCEL"},
   {0x972DCEE1u, "WELCOME"},
   {0x972E33FCu, "then the latest TMOS firmware will download via Wi-Fi."},
+  {0x9782FAA5u, "Coast Road"},
   {0x97D9864Du, "Wiping SD card (removing PhoenixCard boot)..."},
   {0x97E4B12Cu, "No recordings in this folder"},
   {0x97FBDCC9u, "FRONT CAMERA"},
@@ -904,7 +906,7 @@ static const tm_tr_t TR_en[899] = {
   {0xFFAB4106u, "FRONT"},
   {0xFFD3678Cu, "Time saved: %02d:%02d"},
 };
-static const tm_tr_t TR_de[899] = {
+static const tm_tr_t TR_de[901] = {
   {0x0044582Au, "Format und manuelle Einstellung."},
   {0x0069B9D4u, "Aktuelles System wird auf SD gesichert..."},
   {0x00B741D6u, "FOKUS auf Startseite"},
@@ -1093,6 +1095,7 @@ static const tm_tr_t TR_de[899] = {
   {0x34B69552u, "Gerätelautsprecher"},
   {0x34EE2489u, "WLAN-FREIGABE AN"},
   {0x35238774u, "Bei jeder Berührung"},
+  {0x35B9AC11u, "Spiegeluhr im Meer & 4 Lichtzyklen"},
   {0x364088F7u, "TT / MM / JJJJ"},
   {0x37872DF8u, "Werkseinstellungen"},
   {0x379643C1u, "ZURÜCKSETZEN"},
@@ -1431,6 +1434,7 @@ static const tm_tr_t TR_de[899] = {
   {0x971034DCu, "ABBRECHEN"},
   {0x972DCEE1u, "WILLKOMMEN"},
   {0x972E33FCu, "danach wird das neueste TMOS per WLAN geladen."},
+  {0x9782FAA5u, "Küstenstraße"},
   {0x97D9864Du, "SD-Karte wird bereinigt..."},
   {0x97E4B12Cu, "Keine Aufnahmen in diesem Ordner"},
   {0x97FBDCC9u, "FRONTKAMERA"},
@@ -1805,7 +1809,7 @@ static const tm_tr_t TR_de[899] = {
   {0xFFAB4106u, "VORNE"},
   {0xFFD3678Cu, "Uhrzeit gespeichert: %02d:%02d"},
 };
-static const tm_tr_t TR_fr[899] = {
+static const tm_tr_t TR_fr[901] = {
   {0x0044582Au, "Format et réglage manuel."},
   {0x0069B9D4u, "Sauvegarde du système sur SD..."},
   {0x00B741D6u, "Maintenir FOCUS"},
@@ -1994,6 +1998,7 @@ static const tm_tr_t TR_fr[899] = {
   {0x34B69552u, "Haut-parleur intégré"},
   {0x34EE2489u, "PARTAGE WI-FI ACTIF"},
   {0x35238774u, "Émet un bip court"},
+  {0x35B9AC11u, "Horloge reflétée & 4 cycles de lumière"},
   {0x364088F7u, "JJ / MM / AAAA"},
   {0x37872DF8u, "Réinitialisation"},
   {0x379643C1u, "RÉINITIALISER"},
@@ -2332,6 +2337,7 @@ static const tm_tr_t TR_fr[899] = {
   {0x971034DCu, "ANNULER"},
   {0x972DCEE1u, "BIENVENUE"},
   {0x972E33FCu, "puis le dernier TMOS sera téléchargé en Wi-Fi."},
+  {0x9782FAA5u, "Route côtière"},
   {0x97D9864Du, "Nettoyage de la carte SD..."},
   {0x97E4B12Cu, "Aucun fichier dans ce dossier"},
   {0x97FBDCC9u, "CAMÉRA AVANT"},
@@ -2706,7 +2712,7 @@ static const tm_tr_t TR_fr[899] = {
   {0xFFAB4106u, "AVANT"},
   {0xFFD3678Cu, "Heure enregistrée : %02d:%02d"},
 };
-static const tm_tr_t TR_it[899] = {
+static const tm_tr_t TR_it[901] = {
   {0x0044582Au, "Formato e regolazione manuale."},
   {0x0069B9D4u, "Backup del sistema su scheda SD..."},
   {0x00B741D6u, "Tieni FOCUS su home"},
@@ -2895,6 +2901,7 @@ static const tm_tr_t TR_it[899] = {
   {0x34B69552u, "Altoparlante integrato"},
   {0x34EE2489u, "CONDIVISIONE WI-FI ATTIVA"},
   {0x35238774u, "Emette un breve bip"},
+  {0x35B9AC11u, "Orologio riflesso sul mare e 4 luci"},
   {0x364088F7u, "GG / MM / AAAA"},
   {0x37872DF8u, "Ripristino"},
   {0x379643C1u, "RIPRISTINA"},
@@ -3233,6 +3240,7 @@ static const tm_tr_t TR_it[899] = {
   {0x971034DCu, "ANNULLA"},
   {0x972DCEE1u, "BENVENUTO"},
   {0x972E33FCu, "poi l’ultimo TMOS verrà scaricato via Wi-Fi."},
+  {0x9782FAA5u, "Strada costiera"},
   {0x97D9864Du, "Pulizia della scheda SD..."},
   {0x97E4B12Cu, "Nessuna registrazione qui"},
   {0x97FBDCC9u, "CAMERA ANTERIORE"},
@@ -3607,7 +3615,7 @@ static const tm_tr_t TR_it[899] = {
   {0xFFAB4106u, "ANT."},
   {0xFFD3678Cu, "Ora salvata: %02d:%02d"},
 };
-static const tm_tr_t TR_es[899] = {
+static const tm_tr_t TR_es[901] = {
   {0x0044582Au, "Formato y ajuste manual."},
   {0x0069B9D4u, "Copia de seguridad del sistema en SD..."},
   {0x00B741D6u, "Mantén ENFOQUE"},
@@ -3796,6 +3804,7 @@ static const tm_tr_t TR_es[899] = {
   {0x34B69552u, "Altavoz del equipo"},
   {0x34EE2489u, "COMPARTIR WI-FI ACTIVO"},
   {0x35238774u, "Emite un pitido corto"},
+  {0x35B9AC11u, "Reloj en el mar y 4 ciclos de luz"},
   {0x364088F7u, "DD / MM / AAAA"},
   {0x37872DF8u, "Restablecer"},
   {0x379643C1u, "RESTABLECER"},
@@ -4134,6 +4143,7 @@ static const tm_tr_t TR_es[899] = {
   {0x971034DCu, "CANCELAR"},
   {0x972DCEE1u, "BIENVENIDO"},
   {0x972E33FCu, "luego se descargará el último TMOS por Wi-Fi."},
+  {0x9782FAA5u, "Carretera costera"},
   {0x97D9864Du, "Limpiando tarjeta SD..."},
   {0x97E4B12Cu, "No hay grabaciones aquí"},
   {0x97FBDCC9u, "CÁMARA DELANTERA"},
@@ -4508,7 +4518,7 @@ static const tm_tr_t TR_es[899] = {
   {0xFFAB4106u, "DELANT."},
   {0xFFD3678Cu, "Hora guardada: %02d:%02d"},
 };
-static const tm_tr_t TR_pt[899] = {
+static const tm_tr_t TR_pt[901] = {
   {0x0044582Au, "Formato e ajuste manual."},
   {0x0069B9D4u, "A guardar cópia de segurança no SD..."},
   {0x00B741D6u, "Mantenha FOCO"},
@@ -4697,6 +4707,7 @@ static const tm_tr_t TR_pt[899] = {
   {0x34B69552u, "Altifalante do aparelho"},
   {0x34EE2489u, "PARTILHA WI-FI ATIVA"},
   {0x35238774u, "Emite um bipe curto"},
+  {0x35B9AC11u, "Relógio refletido e 4 ciclos de luz"},
   {0x364088F7u, "DD / MM / AAAA"},
   {0x37872DF8u, "Repor fábrica"},
   {0x379643C1u, "REPOR"},
@@ -5035,6 +5046,7 @@ static const tm_tr_t TR_pt[899] = {
   {0x971034DCu, "CANCELAR"},
   {0x972DCEE1u, "BEM-VINDO"},
   {0x972E33FCu, "depois o TMOS mais recente será transferido por Wi-Fi."},
+  {0x9782FAA5u, "Estrada costeira"},
   {0x97D9864Du, "A limpar cartão SD..."},
   {0x97E4B12Cu, "Sem gravações nesta pasta"},
   {0x97FBDCC9u, "CÂMARA FRONTAL"},
@@ -5409,7 +5421,7 @@ static const tm_tr_t TR_pt[899] = {
   {0xFFAB4106u, "FRENTE"},
   {0xFFD3678Cu, "Hora guardada: %02d:%02d"},
 };
-static const tm_tr_t TR_nl[899] = {
+static const tm_tr_t TR_nl[901] = {
   {0x0044582Au, "Formaat en handmatige instelling."},
   {0x0069B9D4u, "Huidig systeem back-uppen naar SD..."},
   {0x00B741D6u, "Houd FOCUS vast"},
@@ -5598,6 +5610,7 @@ static const tm_tr_t TR_nl[899] = {
   {0x34B69552u, "Ingebouwde luidspreker"},
   {0x34EE2489u, "WI-FI DELEN AAN"},
   {0x35238774u, "Speelt bij elke tik"},
+  {0x35B9AC11u, "Klok in zee & 4 lichtcycli"},
   {0x364088F7u, "DD / MM / JJJJ"},
   {0x37872DF8u, "Fabrieksinstellingen"},
   {0x379643C1u, "RESETTEN"},
@@ -5936,6 +5949,7 @@ static const tm_tr_t TR_nl[899] = {
   {0x971034DCu, "ANNULEREN"},
   {0x972DCEE1u, "WELKOM"},
   {0x972E33FCu, "daarna wordt de nieuwste TMOS via Wi-Fi geladen."},
+  {0x9782FAA5u, "Kustweg"},
   {0x97D9864Du, "SD-kaart wissen..."},
   {0x97E4B12Cu, "Geen opnames in deze map"},
   {0x97FBDCC9u, "VOORCAMERA"},
@@ -6310,7 +6324,7 @@ static const tm_tr_t TR_nl[899] = {
   {0xFFAB4106u, "VOOR"},
   {0xFFD3678Cu, "Tijd opgeslagen: %02d:%02d"},
 };
-static const tm_tr_t TR_pl[899] = {
+static const tm_tr_t TR_pl[901] = {
   {0x0044582Au, "Format i ręczne ustawienie."},
   {0x0069B9D4u, "Kopia zapasowa systemu na SD..."},
   {0x00B741D6u, "Przytrzymaj SKUPIENIE"},
@@ -6499,6 +6513,7 @@ static const tm_tr_t TR_pl[899] = {
   {0x34B69552u, "Głośnik urządzenia"},
   {0x34EE2489u, "UDOSTĘPNIANIE WI-FI WŁ."},
   {0x35238774u, "Krótki sygnał przy"},
+  {0x35B9AC11u, "Zegar odbity w morzu i 4 pory dnia"},
   {0x364088F7u, "DD / MM / RRRR"},
   {0x37872DF8u, "Ustawienia fabryczne"},
   {0x379643C1u, "RESETUJ"},
@@ -6837,6 +6852,7 @@ static const tm_tr_t TR_pl[899] = {
   {0x971034DCu, "ANULUJ"},
   {0x972DCEE1u, "WITAMY"},
   {0x972E33FCu, "następnie najnowszy TMOS pobierze się przez Wi-Fi."},
+  {0x9782FAA5u, "Droga nadmorska"},
   {0x97D9864Du, "Czyszczenie karty SD..."},
   {0x97E4B12Cu, "Brak nagrań w tym folderze"},
   {0x97FBDCC9u, "KAMERA PRZEDNIA"},
@@ -7211,7 +7227,7 @@ static const tm_tr_t TR_pl[899] = {
   {0xFFAB4106u, "PRZÓD"},
   {0xFFD3678Cu, "Zapisano czas: %02d:%02d"},
 };
-static const tm_tr_t TR_ru[899] = {
+static const tm_tr_t TR_ru[901] = {
   {0x0044582Au, "Формат и ручная настройка."},
   {0x0069B9D4u, "Резервное копирование на SD..."},
   {0x00B741D6u, "Удерживайте ФОКУС"},
@@ -7400,6 +7416,7 @@ static const tm_tr_t TR_ru[899] = {
   {0x34B69552u, "Динамик устройства"},
   {0x34EE2489u, "WI-FI ОБМЕН ВКЛ."},
   {0x35238774u, "Короткий сигнал при"},
+  {0x35B9AC11u, "Часы в море и 4 времени суток"},
   {0x364088F7u, "ДД / ММ / ГГГГ"},
   {0x37872DF8u, "Сброс настроек"},
   {0x379643C1u, "СБРОС"},
@@ -7738,6 +7755,7 @@ static const tm_tr_t TR_ru[899] = {
   {0x971034DCu, "ОТМЕНА"},
   {0x972DCEE1u, "ДОБРО ПОЖАЛОВАТЬ"},
   {0x972E33FCu, "затем новейшая TMOS загрузится по Wi-Fi."},
+  {0x9782FAA5u, "Прибрежная дорога"},
   {0x97D9864Du, "Очистка SD-карты..."},
   {0x97E4B12Cu, "В этой папке нет записей"},
   {0x97FBDCC9u, "ПЕРЕДНЯЯ КАМЕРА"},
@@ -8112,6 +8130,6 @@ static const tm_tr_t TR_ru[899] = {
   {0xFFAB4106u, "ПЕРЕД"},
   {0xFFD3678Cu, "Время сохранено: %02d:%02d"},
 };
-#define TM_LANG_N 899
+#define TM_LANG_N 901
 static const tm_tr_t * const TM_LANG_TAB[9] = { TR_en, TR_de, TR_fr, TR_it, TR_es, TR_pt, TR_nl, TR_pl, TR_ru };
 #endif /* TM_LANG_H */

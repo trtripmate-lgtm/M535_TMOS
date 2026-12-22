@@ -1,5 +1,5 @@
 /* ==========================================================================
- * tm_scene.inc — M535 Yasayan Manzara Temalari (Adim 1: Kanyon, g_dash = 6)
+ * tm_scene.inc — M535 Yasayan Manzara Temalari (6: Kanyon, 7: Sahil Yolu)
  *
  * Katmanli cizim:
  *   1) sc_base (854x480 ARGB) : <isik>_taban.jpg + alt karartma + tabela direkleri
@@ -55,11 +55,26 @@ static const sc_pt_t KANYON_MOTOR[101] = {
     {476,293}
 };
 
+static const sc_pt_t SAHIL_MOTOR[101] = {
+    {458,387},{456,386},{452,384},{449,381},{445,379},{440,376},{435,374},{430,371},{425,368},{419,366},
+    {414,364},{408,361},{403,359},{398,357},{393,354},{388,352},{384,350},{379,348},{376,347},{372,345},
+    {369,343},{366,341},{363,340},{361,338},{359,337},{358,336},{357,334},{356,333},{355,332},{355,331},
+    {355,330},{355,329},{355,328},{356,327},{357,327},{358,326},{359,325},{361,324},{363,324},{365,323},
+    {367,323},{369,322},{371,322},{373,321},{376,321},{378,321},{381,320},{384,320},{386,320},{389,320},
+    {392,319},{395,319},{398,319},{401,319},{404,319},{407,319},{410,319},{413,318},{416,318},{420,318},
+    {423,318},{426,318},{430,318},{433,318},{437,318},{440,318},{444,318},{448,318},{452,318},{456,317},
+    {460,317},{464,317},{468,317},{472,317},{476,317},{480,317},{484,317},{488,316},{492,316},{497,316},
+    {501,316},{504,316},{508,315},{512,315},{516,315},{519,314},{522,314},{525,314},{528,313},{531,313},
+    {533,313},{535,312},{537,312},{538,311},{539,311},{540,310},{541,310},{541,309},{541,309},{541,308},
+    {541,308}
+};
+
 static const char * const SC_LIGHT_NAME[4] = { "sabah", "gunduz", "gunbatimi", "gece" };
 
 /* Onbellek tamponlari (yalniz sahne temasi secilince ayrilir) */
 static uint32_t *sc_base = NULL;   /* 854x480x4 = 1.64 MB */
 static uint8_t  *sc_on   = NULL;   /* 854x480x1 = 0.41 MB */
+static uint8_t  *sc_su   = NULL;   /* 854x480x1 = 0.41 MB (yalniz Sahil) */
 static uint8_t  *sc_dig  = NULL;   /* 854x270x1 = 0.23 MB */
 static uint8_t  *sc_shd  = NULL;   /* 854x270x1 = 0.23 MB */
 static uint8_t  *sc_tmp  = NULL;   /* 854x270x1 bulaniklik gecici */
@@ -85,10 +100,18 @@ static void sc_asset_path(char *out, size_t cap, const char *sub, const char *fi
 static int scene_avail(int dash_idx)
 {
     char p1[160], p2[160];
-    if (dash_idx != 6) return 0; /* Yalniz Kanyon aktif */
-    sc_asset_path(p1, sizeof p1, "kanyon", "maske_on.png");
-    sc_asset_path(p2, sizeof p2, "kanyon", "gece_taban.jpg");
-    return (access(p1, R_OK) == 0 && access(p2, R_OK) == 0);
+    const char *sub;
+    if (dash_idx == 6) sub = "kanyon";
+    else if (dash_idx == 7) sub = "sahil";
+    else return 0;
+    sc_asset_path(p1, sizeof p1, sub, "maske_on.png");
+    sc_asset_path(p2, sizeof p2, sub, "gece_taban.jpg");
+    if (access(p1, R_OK) != 0 || access(p2, R_OK) != 0) return 0;
+    if (dash_idx == 7) {
+        sc_asset_path(p1, sizeof p1, sub, "maske_su.png");
+        if (access(p1, R_OK) != 0) return 0;
+    }
+    return 1;
 }
 
 static int sc_light_now(int clock_m)
@@ -100,14 +123,15 @@ static int sc_light_now(int clock_m)
     return 1;                              /* gunduz */
 }
 
-static int sc_alloc_bufs(void)
+static int sc_alloc_bufs(int need_su)
 {
     if (!sc_base) sc_base = (uint32_t *)malloc((size_t)CW * CH * 4);
     if (!sc_on)   sc_on   = (uint8_t *)malloc((size_t)CW * CH);
+    if (need_su && !sc_su) sc_su = (uint8_t *)malloc((size_t)CW * CH);
     if (!sc_dig)  sc_dig  = (uint8_t *)malloc((size_t)CW * SC_DIG_H);
     if (!sc_shd)  sc_shd  = (uint8_t *)malloc((size_t)CW * SC_DIG_H);
     if (!sc_tmp)  sc_tmp  = (uint8_t *)malloc((size_t)CW * SC_DIG_H);
-    return (sc_base && sc_on && sc_dig && sc_shd && sc_tmp);
+    return (sc_base && sc_on && (!need_su || sc_su) && sc_dig && sc_shd && sc_tmp);
 }
 
 static void sc_load_motor(void)
@@ -133,7 +157,7 @@ static void sc_load_motor(void)
     stbi_image_free(raw);
 }
 
-static int sc_load_mask(const char *sub, const char *file)
+static int sc_load_mask(const char *sub, const char *file, uint8_t *dst)
 {
     char p[160];
     int w = 0, h = 0, ch = 0;
@@ -145,7 +169,7 @@ static int sc_load_mask(const char *sub, const char *file)
         L("SCENE mask load fail: %s (%dx%d)", p, w, h);
         return -1;
     }
-    memcpy(sc_on, raw, (size_t)CW * CH);
+    memcpy(dst, raw, (size_t)CW * CH);
     stbi_image_free(raw);
     return 0;
 }
@@ -333,16 +357,22 @@ static int draw_menu_scene(int sahne)
     int x, y, i;
     char sdate[48];
 
-    if (sahne != 6 || !sc_alloc_bufs()) return -1;
+    int is_sahil = (sahne == 7);
+    const char *sub = is_sahil ? "sahil" : "kanyon";
+    uint32_t post_col = is_sahil ? 0xFF7D868Cu : 0xFF8B8F90u;
+    const sc_pt_t *mot_tab = is_sahil ? SAHIL_MOTOR : KANYON_MOTOR;
+
+    if ((sahne != 6 && sahne != 7) || !sc_alloc_bufs(is_sahil)) return -1;
 
     if (sc_cur_scene != sahne) {
-        if (sc_load_mask("kanyon", "maske_on.png") != 0) return -1;
+        if (sc_load_mask(sub, "maske_on.png", sc_on) != 0) return -1;
+        if (is_sahil && sc_load_mask(sub, "maske_su.png", sc_su) != 0) return -1;
         sc_load_motor();
         sc_cur_scene = sahne;
         sc_cur_light = -1;
     }
     if (sc_cur_light != light) {
-        if (sc_load_base("kanyon", light, 0xFF8B8F90u) != 0) return -1;
+        if (sc_load_base(sub, light, post_col) != 0) return -1;
         sc_cur_light = light;
     }
     if (sc_cur_min != cm) {
@@ -376,6 +406,35 @@ static int draw_menu_scene(int sahne)
         }
     }
 
+    /* 3b) Yalniz Sahil: suya hareketsiz dalgali yansima */
+    if (is_sahil && sc_su) {
+        for (y = 292; y <= 401; y++) {
+            int v = y - 292;
+            int sy_abs = 291 - (int)(1.45f * (float)v);
+            int sy, dxi;
+            float dx, wave;
+            uint32_t *dst;
+            const uint8_t *su, *dg;
+            if (sy_abs < 90) break;
+            sy = sy_abs - SC_DIG_Y0;
+            if (sy < 0 || sy >= SC_DIG_H) break;
+            dx = sinf((float)v * 0.62f) * (float)v * 0.045f + sinf((float)v * 0.23f + 1.0f) * (float)v * 0.05f;
+            dxi = (int)(dx >= 0.0f ? dx + 0.5f : dx - 0.5f);
+            wave = 0.62f * (1.0f - (float)v / 112.0f) * (0.72f + 0.28f * sinf((float)v * 1.1f + sinf((float)v * 0.37f) * 2.0f));
+            if (wave <= 0.0f) continue;
+            dst = cv + (size_t)y * CW;
+            su  = sc_su + (size_t)y * CW;
+            dg  = sc_dig + (size_t)sy * CW;
+            for (x = 0; x < CW; x++) {
+                int sx = x - dxi;
+                int a;
+                if (sx < 0 || sx >= CW || !su[x] || !dg[sx]) continue;
+                a = (int)(wave * (float)dg[sx] * (float)su[x] / 255.0f);
+                if (a > 0) dst[x] = mix(dst[x], pal->rakam, a > 255 ? 255 : a);
+            }
+        }
+    }
+
     /* 4) Motor = molaya kalan sure */
     {
         int toplam = BREAK_MINS[g_break_idx];
@@ -385,7 +444,7 @@ static int draw_menu_scene(int sahne)
             if (idx < 0) idx = 0;
             if (idx > 100) idx = 100;
         }
-        sc_draw_motor(KANYON_MOTOR[idx].x, KANYON_MOTOR[idx].y);
+        sc_draw_motor(mot_tab[idx].x, mot_tab[idx].y);
     }
 
     /* 5) Sol ust tarih + mevcut baglanti uyarilari + sag ust logo */
@@ -408,10 +467,10 @@ static int draw_menu_scene(int sahne)
         logo(CW - 24 - lw - 8 - UI_LOGO_W, 14);
     }
 
-    /* 6) Ride Play tabelasi (640, 304, 186, 74) — Kanyon #6b3a1e */
+    /* 6) Ride Play tabelasi (640, 304, 186, 74) — Kanyon #6b3a1e / Sahil #0f55b0 */
     {
         int prs = (press == H_CP);
-        uint32_t fill = prs ? 0xFF4E2A15u : 0xFF6B3A1Eu;
+        uint32_t fill = is_sahil ? (prs ? 0xFF0A3D82u : 0xFF0F55B0u) : (prs ? 0xFF4E2A15u : 0xFF6B3A1Eu);
         rrect(640, 304, 186, 74, 11, 0xFFFFFFFFu, 0xFFFFFFFFu, 0, 0);
         rrect(644, 308, 178, 66, 8, fill, fill, 0, 0);
         sc_draw_triangle(662, 341, 18, 22, 0xFFFFFFFFu);

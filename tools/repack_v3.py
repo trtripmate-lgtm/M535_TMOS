@@ -117,6 +117,17 @@ if os.path.isdir(kanyon_src):
         shutil.copy2(mot_src, mot_dst)
         os.chmod(mot_dst, 0o644)
 
+sahil_src = os.path.join(sc_src, "4_sahil_yolu")
+if os.path.isdir(sahil_src):
+    sahil_dst = os.path.join(sc_dst, "sahil")
+    os.makedirs(sahil_dst, exist_ok=True)
+    for fn in ("sabah_taban.jpg", "gunduz_taban.jpg", "gunbatimi_taban.jpg", "gece_taban.jpg", "maske_on.png", "maske_su.png"):
+        sf = os.path.join(sahil_src, fn)
+        if os.path.exists(sf):
+            df = os.path.join(sahil_dst, fn)
+            shutil.copy2(sf, df)
+            os.chmod(df, 0o644)
+
 # 5) SquashFS XZ (256K blok) paketle
 if os.path.exists(OUT_SQFS):
     os.remove(OUT_SQFS)

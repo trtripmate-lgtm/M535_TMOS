@@ -48,9 +48,9 @@ static const uint32_t THEME_SWATCH[TM_THEME_COLORS] = {
     0xFFFFD60Au, 0xFF3D8BFFu, 0xFF14D6B4u, 0xFFB6F23Cu, 0xFFC9D2DEu, 0xFFD98A55u
 };
 static const char * const MODE_NAMES[3] = { "Otomatik", "Hep Gece", "Hep G\xC3\xBCnd\xC3\xBCz" };
-#define M535_DASH_CNT 7
+#define M535_DASH_CNT 8
 static const char * const DASH_NAMES[M535_DASH_CNT] = {
-    "Ufuk", "Teknik \xC3\x87" "izim", "Hibrit", "Karbon", "Blok", "Old School", "Kanyon"
+    "Ufuk", "Teknik \xC3\x87" "izim", "Hibrit", "Karbon", "Blok", "Old School", "Kanyon", "Sahil Yolu"
 };
 static const char * const DASH_DESC[M535_DASH_CNT]  = {
     "Alaca karanl\xC4\xB1k / Sabah da\xC4\x9F ufku & buzlu cam",
@@ -59,7 +59,8 @@ static const char * const DASH_DESC[M535_DASH_CNT]  = {
     "Karbon fiber \xC3\xB6rg\xC3\xBC kokpit dokusu",
     "Y\xC3\xBCksek kontrastl\xC4\xB1 3D bento bloklar",
     "Klasik 3D t\xC3\xBCnel & perspektif kanatlar (Gece/G\xC3\xBCnd\xC3\xBCz)",
-    "K\xC4\xB1z\xC4\xB1l kaya manzaras\xC4\xB1 & 4 \xC4\xB1\xC5\x9F\xC4\xB1k d\xC3\xB6ng\xC3\xBCs\xC3\xBC"
+    "K\xC4\xB1z\xC4\xB1l kaya manzaras\xC4\xB1 & 4 \xC4\xB1\xC5\x9F\xC4\xB1k d\xC3\xB6ng\xC3\xBCs\xC3\xBC",
+    "Denizde yans\xC4\xB1yan saat & 4 \xC4\xB1\xC5\x9F\xC4\xB1k d\xC3\xB6ng\xC3\xBCs\xC3\xBC"
 };
 static const int BREAK_MINS[6] = { 0, 30, 45, 60, 90, 120 };
 
@@ -1448,10 +1449,17 @@ static void draw_menu_oldschool(void)
 
 #include "tm_scene.inc"
 
+static int dash_avail_cnt(void)
+{
+    if (scene_avail(6) && scene_avail(7)) return 8;
+    if (scene_avail(6)) return 7;
+    return 6;
+}
+
 static void draw_menu(void)
 {
-    if (g_dash == 6) {
-        if (scene_avail(6) && draw_menu_scene(6) == 0) {
+    if (g_dash == 6 || g_dash == 7) {
+        if (scene_avail(g_dash) && draw_menu_scene(g_dash) == 0) {
             if (!g_in_preview) draw_toast();
             return;
         }
@@ -1783,7 +1791,8 @@ static void draw_sub(void)
                 memcpy(cv + (size_t)(py0 + y) * CW + px0, g_prev_buf + (size_t)y * PREV_W, PREV_W * 4);
         }
         {
-            int dash_tot = scene_avail(6) ? M535_DASH_CNT : (M535_DASH_CNT - 1);
+            int dash_tot = dash_avail_cnt();
+            if (g_dashsel >= dash_tot) g_dashsel = 0;
             snprintf(b, sizeof b, "%d / %d", g_dashsel + 1, dash_tot);
         }
         ftext(&F_B18, 28, 392, b, T.accent_text);
@@ -2353,7 +2362,7 @@ static void handle_touch(int st, int rx, int ry)
                 dirty = 1; return;
             }
             if (g_sub == SUB_DASHSEL) {
-                int dash_tot = scene_avail(6) ? M535_DASH_CNT : (M535_DASH_CNT - 1);
+                int dash_tot = dash_avail_cnt();
                 if (inrect(x, y, 16, 168, 84, 116)) { g_dashsel = (g_dashsel + dash_tot - 1) % dash_tot; dirty = 1; }
                 else if (inrect(x, y, 754, 168, 84, 116)) { g_dashsel = (g_dashsel + 1) % dash_tot; dirty = 1; }
                 else if (inrect(x, y, 590, 390, 240, 70)) {
