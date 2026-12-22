@@ -1,0 +1,456 @@
+/* ==========================================================================
+ * tm_scene.inc — M535 Yasayan Manzara Temalari (Adim 1: Kanyon, g_dash = 6)
+ *
+ * Katmanli cizim:
+ *   1) sc_base (854x480 ARGB) : <isik>_taban.jpg + alt karartma + tabela direkleri
+ *   2) sc_shd  (854x270 A8)   : bulanik rakam golgesi * (1 - sc_on)
+ *   3) sc_dig  (854x270 A8)   : F_S274 saat rakamlari + iki nokta * (1 - sc_on)
+ *   4) motor.png (32x32 RGBA) : molaya kalan sureye gore 101 konum (anchor 16,26)
+ *   5) Ust bar (tarih + mevcut baglanti isaretleri + Trip Mate logo)
+ *   6) Ride Play tabelasi + 4 alt dugme (mevcut HR[] alanlari) + draw_toast()
+ *
+ * NOT: stb_image.h kullanici onayiyla tools/tm535/ui/stb_image.h olarak
+ *      eklenecektir (STBI_ONLY_JPEG + STBI_ONLY_PNG).
+ * ========================================================================== */
+#ifndef TM_SCENE_INC
+#define TM_SCENE_INC
+
+#define STBI_ONLY_JPEG
+#define STBI_ONLY_PNG
+#define STB_IMAGE_IMPLEMENTATION
+#include "stb_image.h"
+
+#define SC_DIG_Y0 60
+#define SC_DIG_H  270
+
+typedef struct {
+    uint32_t rakam;
+    uint32_t golge;
+} sc_pal_t;
+
+typedef struct {
+    int16_t x;
+    int16_t y;
+} sc_pt_t;
+
+/* 3_kanyon/veri.json -> C tablosu (0:sabah, 1:gunduz, 2:gunbatimi, 3:gece) */
+static const sc_pal_t KANYON_PAL[4] = {
+    { 0xFFFFFEFEu, 0xFF1F3757u }, /* sabah */
+    { 0xFFFFFFFFu, 0xFF1C4972u }, /* gunduz */
+    { 0xFFFFFBF8u, 0xFF22284Du }, /* gunbatimi */
+    { 0xFFFFECD6u, 0xFF040712u }  /* gece */
+};
+
+static const sc_pt_t KANYON_MOTOR[101] = {
+    {546,388},{544,387},{542,386},{539,385},{537,383},{534,382},{531,381},{528,379},{525,378},{522,377},
+    {519,375},{516,374},{513,372},{510,371},{506,370},{503,368},{500,367},{497,365},{494,364},{490,362},
+    {487,361},{484,360},{481,358},{478,357},{475,356},{472,354},{469,353},{466,352},{464,350},{461,349},
+    {459,348},{457,346},{455,345},{453,344},{452,343},{450,341},{449,340},{448,339},{446,338},{446,337},
+    {445,336},{444,335},{444,333},{443,332},{443,331},{443,330},{443,329},{443,328},{443,327},{444,326},
+    {444,325},{445,324},{445,323},{446,322},{447,321},{448,321},{449,320},{450,319},{451,318},{452,317},
+    {454,316},{455,315},{456,315},{458,314},{459,313},{460,312},{462,312},{463,311},{465,310},{466,309},
+    {467,309},{469,308},{470,307},{471,307},{472,306},{474,305},{475,305},{476,304},{477,303},{478,303},
+    {479,302},{479,302},{480,301},{481,301},{481,300},{482,300},{482,299},{482,299},{482,298},{482,298},
+    {482,297},{482,297},{482,296},{481,296},{481,295},{480,295},{480,294},{479,294},{478,294},{477,293},
+    {476,293}
+};
+
+static const char * const SC_LIGHT_NAME[4] = { "sabah", "gunduz", "gunbatimi", "gece" };
+
+/* Onbellek tamponlari (yalniz sahne temasi secilince ayrilir) */
+static uint32_t *sc_base = NULL;   /* 854x480x4 = 1.64 MB */
+static uint8_t  *sc_on   = NULL;   /* 854x480x1 = 0.41 MB */
+static uint8_t  *sc_dig  = NULL;   /* 854x270x1 = 0.23 MB */
+static uint8_t  *sc_shd  = NULL;   /* 854x270x1 = 0.23 MB */
+static uint8_t  *sc_tmp  = NULL;   /* 854x270x1 bulaniklik gecici */
+static uint8_t  *sc_mot  = NULL;   /* 32x32x4 RGBA */
+static int sc_mot_w = 0, sc_mot_h = 0, sc_mot_tried = 0;
+
+static int sc_cur_scene = -1;
+static int sc_cur_light = -1;
+static int sc_cur_min   = -1;
+
+static void sc_asset_path(char *out, size_t cap, const char *sub, const char *file)
+{
+#ifndef TM_PROD
+    /* Test derlemesi: once SD kart kontrolu */
+    snprintf(out, cap, "/mnt/extsd/tm535/sahne/%s%s%s",
+             (sub && sub[0]) ? sub : "", (sub && sub[0]) ? "/" : "", file);
+    if (access(out, R_OK) == 0) return;
+#endif
+    snprintf(out, cap, "/usr/share/tmos/%s%s%s",
+             (sub && sub[0]) ? sub : "", (sub && sub[0]) ? "/" : "", file);
+}
+
+static int scene_avail(int dash_idx)
+{
+    char p1[160], p2[160];
+    if (dash_idx != 6) return 0; /* Yalniz Kanyon aktif */
+    sc_asset_path(p1, sizeof p1, "kanyon", "maske_on.png");
+    sc_asset_path(p2, sizeof p2, "kanyon", "gece_taban.jpg");
+    return (access(p1, R_OK) == 0 && access(p2, R_OK) == 0);
+}
+
+static int sc_light_now(int clock_m)
+{
+    if (night_now()) return 3;             /* gece */
+    if (g_theme_mode == 2) return 1;       /* Hep Gunduz */
+    if (((clock_m - g_night_end + 1440) % 1440) < 120) return 0;   /* sabah */
+    if (((g_night_start - clock_m + 1440) % 1440) < 120) return 2; /* gunbatimi */
+    return 1;                              /* gunduz */
+}
+
+static int sc_alloc_bufs(void)
+{
+    if (!sc_base) sc_base = (uint32_t *)malloc((size_t)CW * CH * 4);
+    if (!sc_on)   sc_on   = (uint8_t *)malloc((size_t)CW * CH);
+    if (!sc_dig)  sc_dig  = (uint8_t *)malloc((size_t)CW * SC_DIG_H);
+    if (!sc_shd)  sc_shd  = (uint8_t *)malloc((size_t)CW * SC_DIG_H);
+    if (!sc_tmp)  sc_tmp  = (uint8_t *)malloc((size_t)CW * SC_DIG_H);
+    return (sc_base && sc_on && sc_dig && sc_shd && sc_tmp);
+}
+
+static void sc_load_motor(void)
+{
+    char p[160];
+    int w = 0, h = 0, ch = 0;
+    uint8_t *raw;
+    if (sc_mot_tried) return;
+    sc_mot_tried = 1;
+    sc_asset_path(p, sizeof p, NULL, "motor.png");
+    raw = stbi_load(p, &w, &h, &ch, 4);
+    if (!raw || w <= 0 || h <= 0) {
+        if (raw) stbi_image_free(raw);
+        L("SCENE motor load fail: %s", p);
+        return;
+    }
+    sc_mot = (uint8_t *)malloc((size_t)w * h * 4);
+    if (sc_mot) {
+        memcpy(sc_mot, raw, (size_t)w * h * 4);
+        sc_mot_w = w;
+        sc_mot_h = h;
+    }
+    stbi_image_free(raw);
+}
+
+static int sc_load_mask(const char *sub, const char *file)
+{
+    char p[160];
+    int w = 0, h = 0, ch = 0;
+    uint8_t *raw;
+    sc_asset_path(p, sizeof p, sub, file);
+    raw = stbi_load(p, &w, &h, &ch, 1);
+    if (!raw || w != CW || h != CH) {
+        if (raw) stbi_image_free(raw);
+        L("SCENE mask load fail: %s (%dx%d)", p, w, h);
+        return -1;
+    }
+    memcpy(sc_on, raw, (size_t)CW * CH);
+    stbi_image_free(raw);
+    return 0;
+}
+
+static int sc_load_base(const char *sub, int light, uint32_t post_col)
+{
+    char fn[32], p[160];
+    int w = 0, h = 0, ch = 0, x, y;
+    uint8_t *raw;
+    long t0 = now_ms();
+
+    snprintf(fn, sizeof fn, "%s_taban.jpg", SC_LIGHT_NAME[light]);
+    sc_asset_path(p, sizeof p, sub, fn);
+    raw = stbi_load(p, &w, &h, &ch, 3);
+    if (!raw || w != CW || h != CH) {
+        if (raw) stbi_image_free(raw);
+        L("SCENE base load fail: %s (%dx%d)", p, w, h);
+        return -1;
+    }
+    for (y = 0; y < CH; y++) {
+        uint32_t *dst = sc_base + (size_t)y * CW;
+        const uint8_t *sr = raw + (size_t)y * CW * 3;
+        for (x = 0; x < CW; x++) {
+            dst[x] = 0xFF000000u | ((uint32_t)sr[x * 3] << 16) |
+                     ((uint32_t)sr[x * 3 + 1] << 8) | sr[x * 3 + 2];
+        }
+    }
+    stbi_image_free(raw);
+
+    /* 1) Alt karartma: (6,12,14), y=376->0, y=423->0.72, y=480->0.90 */
+    for (y = 376; y < CH; y++) {
+        int a;
+        if (y <= 423) a = (y - 376) * 184 / 47;
+        else a = 184 + (y - 423) * (230 - 184) / (CH - 423);
+        if (a > 255) a = 255;
+        uint32_t *dst = sc_base + (size_t)y * CW;
+        for (x = 0; x < CW; x++) dst[x] = mix(dst[x], 0xFF060C0Eu, a);
+    }
+
+    /* 2) Tabela direkleri: x=674 ve x=785, y=378, 7x40 */
+    for (y = 378; y < 378 + 40 && y < CH; y++) {
+        uint32_t *dst = sc_base + (size_t)y * CW;
+        for (x = 674; x < 674 + 7; x++) dst[x] = post_col;
+        for (x = 785; x < 785 + 7; x++) dst[x] = post_col;
+    }
+
+    L("SCENE load=%ld ms file=%s", now_ms() - t0, fn);
+    return 0;
+}
+
+static void sc_blit_glyph_a8(const ui_font_t *f, int x, int y_base, const char *s)
+{
+    while (*s) {
+        const ui_glyph_t *g = fglyph(f, u8next(&s));
+        int xx, yy;
+        if (!g) continue;
+        for (yy = 0; yy < g->h; yy++) {
+            int dy = (y_base + g->yoff + yy) - SC_DIG_Y0;
+            if (dy < 0 || dy >= SC_DIG_H) continue;
+            for (xx = 0; xx < g->w; xx++) {
+                int dx = x + g->xoff + xx;
+                uint8_t a = f->data[g->off + yy * g->w + xx];
+                if (dx >= 0 && dx < CW && a > sc_dig[dy * CW + dx])
+                    sc_dig[dy * CW + dx] = a;
+            }
+        }
+        x += g->adv;
+    }
+}
+
+static void sc_disc_a8(int cx, int cy, int r)
+{
+    int xx, yy;
+    for (yy = cy - r - 1; yy <= cy + r + 1; yy++) {
+        int dy_buf = yy - SC_DIG_Y0;
+        if (dy_buf < 0 || dy_buf >= SC_DIG_H) continue;
+        for (xx = cx - r - 1; xx <= cx + r + 1; xx++) {
+            long dx = (xx - cx) * 2, dy = (yy - cy) * 2, d2 = dx * dx + dy * dy;
+            long R2 = (long)(2 * r) * (2 * r);
+            int cov;
+            if (xx < 0 || xx >= CW || d2 > R2 + 4L * r) continue;
+            cov = (d2 > R2) ? (int)(255 - 255 * (d2 - R2) / (4L * r)) : 255;
+            if (cov > sc_dig[dy_buf * CW + xx]) sc_dig[dy_buf * CW + xx] = (uint8_t)cov;
+        }
+    }
+}
+
+static void sc_box_blur_pass(const uint8_t *src, uint8_t *dst, int r)
+{
+    int x, y, k = r * 2 + 1;
+    /* Yatay */
+    for (y = 0; y < SC_DIG_H; y++) {
+        const uint8_t *sr = src + (size_t)y * CW;
+        uint8_t *tr = sc_tmp + (size_t)y * CW;
+        int sum = sr[0] * (r + 1);
+        for (x = 1; x <= r && x < CW; x++) sum += sr[x];
+        for (x = 0; x < CW; x++) {
+            tr[x] = (uint8_t)(sum / k);
+            int x_out = x - r, x_in = x + r + 1;
+            sum -= sr[x_out < 0 ? 0 : x_out];
+            sum += sr[x_in >= CW ? CW - 1 : x_in];
+        }
+    }
+    /* Dikey */
+    for (x = 0; x < CW; x++) {
+        int sum = sc_tmp[x] * (r + 1);
+        for (y = 1; y <= r && y < SC_DIG_H; y++) sum += sc_tmp[y * CW + x];
+        for (y = 0; y < SC_DIG_H; y++) {
+            dst[y * CW + x] = (uint8_t)(sum / k);
+            int y_out = y - r, y_in = y + r + 1;
+            sum -= sc_tmp[(y_out < 0 ? 0 : y_out) * CW + x];
+            sum += sc_tmp[(y_in >= SC_DIG_H ? SC_DIG_H - 1 : y_in) * CW + x];
+        }
+    }
+}
+
+static void sc_build_digits(int hh, int mm)
+{
+    char shh[4], smm[4];
+    int wh;
+    snprintf(shh, sizeof shh, "%02d", hh);
+    snprintf(smm, sizeof smm, "%02d", mm);
+    memset(sc_dig, 0, (size_t)CW * SC_DIG_H);
+
+    wh = ftext_w(&F_S274, shh);
+    sc_blit_glyph_a8(&F_S274, 402 - wh, 292, shh);
+    sc_blit_glyph_a8(&F_S274, 452, 292, smm);
+    sc_disc_a8(427, 168, 13);
+    sc_disc_a8(427, 232, 13);
+
+    /* ~12 px sigma icin 3 gecisli kutu bulanikligi (yaricap=7 -> sigma ~7.3*sqrt(3)=12.6) */
+    sc_box_blur_pass(sc_dig, sc_shd, 7);
+    sc_box_blur_pass(sc_shd, sc_shd, 7);
+    sc_box_blur_pass(sc_shd, sc_shd, 7);
+}
+
+static void sc_draw_motor(int x_anchor, int y_anchor)
+{
+    int x, y;
+    if (!sc_mot) return;
+    for (y = 0; y < sc_mot_h; y++) {
+        int dy = y_anchor - 26 + y;
+        if (dy < 0 || dy >= CH) continue;
+        for (x = 0; x < sc_mot_w; x++) {
+            int dx = x_anchor - 16 + x;
+            const uint8_t *p;
+            uint8_t a;
+            if (dx < 0 || dx >= CW) continue;
+            p = sc_mot + (size_t)(y * sc_mot_w + x) * 4;
+            a = p[3];
+            if (a) {
+                uint32_t col = 0xFF000000u | ((uint32_t)p[0] << 16) | ((uint32_t)p[1] << 8) | p[2];
+                px_blend(dx, dy, col, a);
+            }
+        }
+    }
+}
+
+static void sc_draw_triangle(int x0, int y_mid, int w, int h, uint32_t col)
+{
+    int y, hh = h / 2;
+    for (y = -hh; y <= hh; y++) {
+        int span = w * (hh - abs(y)) / (hh ? hh : 1);
+        int x;
+        for (x = 0; x < span; x++) px_blend(x0 + x, y_mid + y, col, 255);
+    }
+}
+
+static int draw_menu_scene(int sahne)
+{
+    static const char * const DAYS_TR[7] = {
+        "Pazar", "Pazartesi", "Sal\xC4\xB1", "\xC3\x87" "ar\xC5\x9F" "amba",
+        "Per\xC5\x9F" "embe", "Cuma", "Cumartesi"
+    };
+    static const char * const MONS_TR[12] = {
+        "Ocak", "\xC5\x9E" "ubat", "Mart", "Nisan", "May\xC4\xB1s", "Haziran",
+        "Temmuz", "A\xC4\x9Fustos", "Eyl\xC3\xBCl", "Ekim", "Kas\xC4\xB1m", "Aral\xC4\xB1k"
+    };
+    time_t tt = time(NULL);
+    struct tm *lt = localtime(&tt);
+    int hh = lt ? lt->tm_hour : 12, mm = lt ? lt->tm_min : 0;
+    int cm = hh * 60 + mm;
+    int light = sc_light_now(cm);
+    const sc_pal_t *pal = &KANYON_PAL[light];
+    int x, y, i;
+    char sdate[48];
+
+    if (sahne != 6 || !sc_alloc_bufs()) return -1;
+
+    if (sc_cur_scene != sahne) {
+        if (sc_load_mask("kanyon", "maske_on.png") != 0) return -1;
+        sc_load_motor();
+        sc_cur_scene = sahne;
+        sc_cur_light = -1;
+    }
+    if (sc_cur_light != light) {
+        if (sc_load_base("kanyon", light, 0xFF8B8F90u) != 0) return -1;
+        sc_cur_light = light;
+    }
+    if (sc_cur_min != cm) {
+        sc_build_digits(hh, mm);
+        sc_cur_min = cm;
+    }
+
+    clock_min = cm;
+
+    /* 1) Zemin -> cv */
+    memcpy(cv, sc_base, (size_t)CW * CH * 4);
+
+    /* 2-3) Golge + Rakam (maske_on arkasinda) */
+    for (y = 0; y < SC_DIG_H; y++) {
+        int cy = SC_DIG_Y0 + y;
+        uint32_t *dst = cv + (size_t)cy * CW;
+        const uint8_t *om = sc_on + (size_t)cy * CW;
+        const uint8_t *sh = sc_shd + (size_t)y * CW;
+        const uint8_t *dg = sc_dig + (size_t)y * CW;
+        for (x = 0; x < CW; x++) {
+            int vis = 255 - om[x];
+            if (!vis) continue;
+            if (sh[x]) {
+                int sa = (sh[x] * vis * 230) / (255 * 255); /* 0.90 */
+                if (sa) dst[x] = mix(dst[x], pal->golge, sa);
+            }
+            if (dg[x]) {
+                int da = (dg[x] * vis) / 255;
+                if (da) dst[x] = mix(dst[x], pal->rakam, da);
+            }
+        }
+    }
+
+    /* 4) Motor = molaya kalan sure */
+    {
+        int toplam = BREAK_MINS[g_break_idx];
+        int idx = 0;
+        if (toplam > 0) {
+            idx = (toplam - g_break_rem_min) * 100 / toplam;
+            if (idx < 0) idx = 0;
+            if (idx > 100) idx = 100;
+        }
+        sc_draw_motor(KANYON_MOTOR[idx].x, KANYON_MOTOR[idx].y);
+    }
+
+    /* 5) Sol ust tarih + mevcut baglanti uyarilari + sag ust logo */
+    if (lt) snprintf(sdate, sizeof sdate, "%s, %d %s", DAYS_TR[lt->tm_wday % 7], lt->tm_mday, MONS_TR[lt->tm_mon % 12]);
+    else snprintf(sdate, sizeof sdate, "Trip Mate");
+    ftext(&F_B22, 27, 25, sdate, 0xFF060C0Eu);
+    ftext(&F_B22, 26, 24, sdate, 0xFFFFFFFFu);
+
+    /* Mevcut baglanti isaretleri (draw_topbar() uyarilari kaybolmasin) */
+    {
+        int ix = 26 + ftext_w(&F_B22, sdate) + 18;
+        icon(&IC_sdyok_28, ix, 22, T.accent);
+        icon(&IC_wifi_28, ix + 34, 22, engine_ok ? T.good : T.mute);
+        icon(&IC_bt_28, ix + 68, 22, engine_ok ? T.good : T.mute);
+    }
+    {
+        int lw = ftext_w(&F_B24, "Trip Mate");
+        ftext(&F_B24, CW - 24 - lw + 1, 21, "Trip Mate", 0xFF060C0Eu);
+        ftext(&F_B24, CW - 24 - lw, 20, "Trip Mate", 0xFFFFFFFFu);
+        logo(CW - 24 - lw - 8 - UI_LOGO_W, 14);
+    }
+
+    /* 6) Ride Play tabelasi (640, 304, 186, 74) — Kanyon #6b3a1e */
+    {
+        int prs = (press == H_CP);
+        uint32_t fill = prs ? 0xFF4E2A15u : 0xFF6B3A1Eu;
+        rrect(640, 304, 186, 74, 11, 0xFFFFFFFFu, 0xFFFFFFFFu, 0, 0);
+        rrect(644, 308, 178, 66, 8, fill, fill, 0, 0);
+        sc_draw_triangle(662, 341, 18, 22, 0xFFFFFFFFu);
+        ftext(&F_B28, 688, 326, "Ride Play", 0xFFFFFFFFu);
+        HR[H_CP][0] = 640; HR[H_CP][1] = 304; HR[H_CP][2] = 186; HR[H_CP][3] = 74;
+    }
+
+    /* 7) Alt 4 dugme — mevcut HR alanlari */
+    {
+        static const int BX[4] = { 18, 224, 430, 636 };
+        static const int ID[4] = { H_BRI, H_MOLA, H_FOCUS, H_SET };
+        static const char * const LB[4] = { "PARLAKLIK", "MOLA", "ODAK", "AYARLAR" };
+        const ui_icon_t *IC[4] = { &IC_gunduz_36, &IC_mola_30, &IC_odak_36, &IC_ayar_36 };
+        for (i = 0; i < 4; i++) {
+            int bx = BX[i], by = 402, bw = 200, bh = 74;
+            const char *lbl = TR(LB[i]);
+            const ui_font_t *fn = &F_B18;
+            int iw = IC[i]->w, tw, total_w, sx;
+            if (press == ID[i]) {
+                int rx, ry;
+                for (ry = by; ry < by + bh; ry++)
+                    for (rx = bx; rx < bx + bw; rx++)
+                        px_blend(rx, ry, 0xFFFFFFFFu, 41); /* ~16% */
+                rrect(bx, by, bw, bh, 12, 0x00000000u, 0x00000000u, 0xFFFFFFFFu, 0);
+            }
+            tw = ftext_w(fn, lbl);
+            if (iw + 10 + tw > bw - 12) { fn = &F_B14; tw = ftext_w(fn, lbl); }
+            total_w = iw + 10 + tw;
+            sx = bx + (bw - total_w) / 2;
+            icon(IC[i], sx, by + (bh - IC[i]->h) / 2, 0xFFFFFFFFu);
+            ftext(fn, sx + iw + 10, by + (bh - fn->size) / 2 - 2, lbl, 0xFFFFFFFFu);
+            HR[ID[i]][0] = bx; HR[ID[i]][1] = by; HR[ID[i]][2] = bw; HR[ID[i]][3] = bh;
+        }
+        HR[H_ACT][0] = HR[H_ACT][2] = 0;
+        HR[H_BADGE][0] = HR[H_BADGE][2] = 0;
+        HR[H_MODE][0] = HR[H_MODE][2] = 0;
+    }
+
+    return 0;
+}
+
+#endif /* TM_SCENE_INC */

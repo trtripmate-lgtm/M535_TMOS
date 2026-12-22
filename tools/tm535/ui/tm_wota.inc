@@ -14,8 +14,8 @@
 #include <arpa/inet.h>
 #include "../tm_ab.h"
 
-#define M535_VER_STR      "1.2.1"
-#define M535_VER_CODE     100201u
+#define M535_VER_STR      "1.2.2"
+#define M535_VER_CODE     100202u
 #define M535_OTA_JSON_URL "https://raw.githubusercontent.com/trtripmate-lgtm/OTA/main/m535/latest.json"
 #define M535_WIFI_CONF    "/mnt/UDISK/wifi_sta.conf"
 #define M535_OTA_TMP      "/tmp/ota_usr.upgrade"

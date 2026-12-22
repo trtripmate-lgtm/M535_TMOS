@@ -97,6 +97,26 @@ if os.path.exists(ini_path):
     ini = ini.replace("oemIconLabel=Home", "oemIconLabel=TripMate")
     open(ini_path, "w", encoding="utf-8").write(ini)
 
+# 4b) Kanyon sahne katmanlari (/usr/share/tmos/kanyon/ + motor.png)
+sc_src = os.path.join(ROOT, "yeni_ekranlar", "cihaz_katmanlari")
+sc_dst = os.path.join(WORK_DIR, "share", "tmos")
+kanyon_src = os.path.join(sc_src, "3_kanyon")
+if os.path.isdir(kanyon_src):
+    kanyon_dst = os.path.join(sc_dst, "kanyon")
+    os.makedirs(kanyon_dst, exist_ok=True)
+    for fn in ("sabah_taban.jpg", "gunduz_taban.jpg", "gunbatimi_taban.jpg", "gece_taban.jpg", "maske_on.png"):
+        sf = os.path.join(kanyon_src, fn)
+        if os.path.exists(sf):
+            df = os.path.join(kanyon_dst, fn)
+            shutil.copy2(sf, df)
+            os.chmod(df, 0o644)
+    mot_src = os.path.join(sc_src, "motor.png")
+    if os.path.exists(mot_src):
+        os.makedirs(sc_dst, exist_ok=True)
+        mot_dst = os.path.join(sc_dst, "motor.png")
+        shutil.copy2(mot_src, mot_dst)
+        os.chmod(mot_dst, 0o644)
+
 # 5) SquashFS XZ (256K blok) paketle
 if os.path.exists(OUT_SQFS):
     os.remove(OUT_SQFS)

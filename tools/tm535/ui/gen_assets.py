@@ -17,6 +17,7 @@ CYR = ''.join(chr(c) for c in range(0x410, 0x450)) + 'Ёё'
 ASCII = ''.join(chr(c) for c in range(32, 127))
 FULL = ASCII + TR + LATX + CYR
 FONTS = [  # (ad, ttf, boyut, karakterler)
+    ('F_S274', 'Barlow-Bold.ttf', 274, '0123456789'),
     ('F_S96', 'Barlow-Bold.ttf', 96, '0123456789:'),
     ('F_S46', 'SairaCondensed-SemiBold.ttf', 46, '0123456789:'),
     ('F_S40', 'SairaCondensed-SemiBold.ttf', 40, '0123456789%:-./ '),
