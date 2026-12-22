@@ -3,7 +3,7 @@
 #define TM_LANG_H
 #include <stdint.h>
 typedef struct { uint32_t h; const char *s; } tm_tr_t;
-static const tm_tr_t TR_en[913] = {
+static const tm_tr_t TR_en[918] = {
   {0x0044582Au, "Format and manual setting option."},
   {0x0069B9D4u, "Backing up current system to SD card..."},
   {0x00B741D6u, "Hold FOCUS on home"},
@@ -149,6 +149,7 @@ static const tm_tr_t TR_en[913] = {
   {0x28766E68u, "Insert a FAT32-formatted Micro SD card for recording and telemetry."},
   {0x289397A3u, "MEDIUM"},
   {0x28B8783Du, "High"},
+  {0x28E4A366u, "Solar Offset (min)"},
   {0x2904165Bu, "SquashFS · read-only system partition"},
   {0x2907A64Fu, "Orange"},
   {0x296B5803u, "TAP = CHANGE"},
@@ -272,6 +273,7 @@ static const tm_tr_t TR_en[913] = {
   {0x4B50D737u, "Check tread depth and tyre age."},
   {0x4B997314u, "Center"},
   {0x4C17CFF8u, "Have the belt checked."},
+  {0x4C1B8DCDu, "Highway"},
   {0x4C5FF914u, "The top handlebar button"},
   {0x4D31742Du, "BACK"},
   {0x4D467948u, "TM COCKPIT PREVIEW (CARPLAY)"},
@@ -424,6 +426,7 @@ static const tm_tr_t TR_en[913] = {
   {0x7757C50Au, "%s km interval reached"},
   {0x7825F7E8u, "Auto schedule"},
   {0x79086D0Cu, "Connected devices: %d"},
+  {0x7910E138u, "Orbit"},
   {0x795A450Eu, "FACTORY SETTINGS RESET"},
   {0x795E7F41u, "Prevents accidental"},
   {0x796AAFCEu, "Russian"},
@@ -494,6 +497,7 @@ static const tm_tr_t TR_en[913] = {
   {0x89044C89u, "and recordings."},
   {0x8932CC29u, "RIDE PLAY opens when the phone reconnects."},
   {0x89B3F5A7u, "With the lock on, touch is disabled above 10 km/h,"},
+  {0x8A30909Du, "The hour travels along the minute arc"},
   {0x8A3443DEu, "Screen Mirror"},
   {0x8A5409F7u, "Stamp shown"},
   {0x8A9231B4u, "button for 2 s"},
@@ -872,6 +876,7 @@ static const tm_tr_t TR_en[913] = {
   {0xF4E40F0Cu, "START"},
   {0xF571FF8Bu, "UNLOCK"},
   {0xF57903D0u, "Chinese"},
+  {0xF57DE9DFu, "Traffic by day, light trails by night"},
   {0xF57FDBD3u, "Software version"},
   {0xF5A0037Fu, "A floating shortcut button"},
   {0xF5FE0293u, "MINUTE"},
@@ -918,7 +923,7 @@ static const tm_tr_t TR_en[913] = {
   {0xFFAB4106u, "FRONT"},
   {0xFFD3678Cu, "Time saved: %02d:%02d"},
 };
-static const tm_tr_t TR_de[913] = {
+static const tm_tr_t TR_de[918] = {
   {0x0044582Au, "Format und manuelle Einstellung."},
   {0x0069B9D4u, "Aktuelles System wird auf SD gesichert..."},
   {0x00B741D6u, "FOKUS auf Startseite"},
@@ -1064,6 +1069,7 @@ static const tm_tr_t TR_de[913] = {
   {0x28766E68u, "Für Aufnahme und Telemetrie eine FAT32-formatierte Micro-SD-Karte einsetzen."},
   {0x289397A3u, "MITTEL"},
   {0x28B8783Du, "Hoch"},
+  {0x28E4A366u, "Sonnen-Offset (Min)"},
   {0x2904165Bu, "SquashFS · schreibgeschützte Systempartition"},
   {0x2907A64Fu, "Orange"},
   {0x296B5803u, "TIPPEN = ÄNDERN"},
@@ -1187,6 +1193,7 @@ static const tm_tr_t TR_de[913] = {
   {0x4B50D737u, "Profiltiefe und Reifenalter prüfen."},
   {0x4B997314u, "Zentrieren"},
   {0x4C17CFF8u, "Riemen prüfen lassen."},
+  {0x4C1B8DCDu, "Autobahn"},
   {0x4C5FF914u, "Auch mit der oberen"},
   {0x4D31742Du, "ZURÜCK"},
   {0x4D467948u, "TM COCKPIT VORSCHAU (CARPLAY)"},
@@ -1339,6 +1346,7 @@ static const tm_tr_t TR_de[913] = {
   {0x7757C50Au, "%s-km-Intervall erreicht"},
   {0x7825F7E8u, "Auto-Zeitplan"},
   {0x79086D0Cu, "Verbundene Geräte: %d"},
+  {0x7910E138u, "Orbit"},
   {0x795A450Eu, "WERKSEINSTELLUNGEN GELADEN"},
   {0x795E7F41u, "Verhindert versehentliche"},
   {0x796AAFCEu, "Russisch"},
@@ -1409,6 +1417,7 @@ static const tm_tr_t TR_de[913] = {
   {0x89044C89u, "und Aufnahmen."},
   {0x8932CC29u, "RIDE PLAY startet bei erneuter Verbindung."},
   {0x89B3F5A7u, "Mit Sperre ist Touch über 10 km/h gesperrt,"},
+  {0x8A30909Du, "Die Stunde wandert am Minutenbogen"},
   {0x8A3443DEu, "Bildschirmspiegel"},
   {0x8A5409F7u, "Stempel sichtbar"},
   {0x8A9231B4u, "für 2 s halten"},
@@ -1787,6 +1796,7 @@ static const tm_tr_t TR_de[913] = {
   {0xF4E40F0Cu, "BEGINN"},
   {0xF571FF8Bu, "ENTSPERREN"},
   {0xF57903D0u, "Chinesisch"},
+  {0xF57DE9DFu, "Tags Verkehr, nachts Lichtspuren"},
   {0xF57FDBD3u, "Softwareversion"},
   {0xF5A0037Fu, "Schwebende Kurzwahltaste"},
   {0xF5FE0293u, "MINUTE"},
@@ -1833,7 +1843,7 @@ static const tm_tr_t TR_de[913] = {
   {0xFFAB4106u, "VORNE"},
   {0xFFD3678Cu, "Uhrzeit gespeichert: %02d:%02d"},
 };
-static const tm_tr_t TR_fr[913] = {
+static const tm_tr_t TR_fr[918] = {
   {0x0044582Au, "Format et réglage manuel."},
   {0x0069B9D4u, "Sauvegarde du système sur SD..."},
   {0x00B741D6u, "Maintenir FOCUS"},
@@ -1979,6 +1989,7 @@ static const tm_tr_t TR_fr[913] = {
   {0x28766E68u, "Insérez une carte Micro SD FAT32 pour l’enregistrement et la télémétrie."},
   {0x289397A3u, "MOYENNE"},
   {0x28B8783Du, "Haute"},
+  {0x28E4A366u, "Décalage solaire (min)"},
   {0x2904165Bu, "SquashFS · partition système en lecture seule"},
   {0x2907A64Fu, "Orange"},
   {0x296B5803u, "TOUCHER = CHANGER"},
@@ -2102,6 +2113,7 @@ static const tm_tr_t TR_fr[913] = {
   {0x4B50D737u, "Vérifiez la profondeur des sculptures et l'âge des pneus."},
   {0x4B997314u, "Centrer"},
   {0x4C17CFF8u, "Faites contrôler la courroie."},
+  {0x4C1B8DCDu, "Autoroute"},
   {0x4C5FF914u, "Le bouton haut du guidon"},
   {0x4D31742Du, "RETOUR"},
   {0x4D467948u, "APERÇU TM COCKPIT (CARPLAY)"},
@@ -2254,6 +2266,7 @@ static const tm_tr_t TR_fr[913] = {
   {0x7757C50Au, "Intervalle de %s km atteint"},
   {0x7825F7E8u, "Horaire auto"},
   {0x79086D0Cu, "Appareils connectés : %d"},
+  {0x7910E138u, "Orbite"},
   {0x795A450Eu, "PARAMÈTRES RÉINITIALISÉS"},
   {0x795E7F41u, "Empêche les appuis"},
   {0x796AAFCEu, "Russe"},
@@ -2324,6 +2337,7 @@ static const tm_tr_t TR_fr[913] = {
   {0x89044C89u, "et vidéos."},
   {0x8932CC29u, "RIDE PLAY s'ouvre à la reconnexion."},
   {0x89B3F5A7u, "Verrou actif : le tactile se bloque au-delà de 10 km/h,"},
+  {0x8A30909Du, "L'heure avance sur l'arc des minutes"},
   {0x8A3443DEu, "Miroir d’écran"},
   {0x8A5409F7u, "Horodatage visible"},
   {0x8A9231B4u, "pendant 2 s"},
@@ -2702,6 +2716,7 @@ static const tm_tr_t TR_fr[913] = {
   {0xF4E40F0Cu, "DÉBUT"},
   {0xF571FF8Bu, "DÉVERROUILLER"},
   {0xF57903D0u, "Chinois"},
+  {0xF57DE9DFu, "Trafic le jour, traînées la nuit"},
   {0xF57FDBD3u, "Version logicielle"},
   {0xF5A0037Fu, "Bouton flottant sur"},
   {0xF5FE0293u, "MINUTE"},
@@ -2748,7 +2763,7 @@ static const tm_tr_t TR_fr[913] = {
   {0xFFAB4106u, "AVANT"},
   {0xFFD3678Cu, "Heure enregistrée : %02d:%02d"},
 };
-static const tm_tr_t TR_it[913] = {
+static const tm_tr_t TR_it[918] = {
   {0x0044582Au, "Formato e regolazione manuale."},
   {0x0069B9D4u, "Backup del sistema su scheda SD..."},
   {0x00B741D6u, "Tieni FOCUS su home"},
@@ -2894,6 +2909,7 @@ static const tm_tr_t TR_it[913] = {
   {0x28766E68u, "Inserisci una Micro SD in FAT32 per registrazione e telemetria."},
   {0x289397A3u, "MEDIA"},
   {0x28B8783Du, "Alta"},
+  {0x28E4A366u, "Offset solare (min)"},
   {0x2904165Bu, "SquashFS · partizione di sistema di sola lettura"},
   {0x2907A64Fu, "Arancione"},
   {0x296B5803u, "TOCCA = CAMBIA"},
@@ -3017,6 +3033,7 @@ static const tm_tr_t TR_it[913] = {
   {0x4B50D737u, "Controlla battistrada ed età delle gomme."},
   {0x4B997314u, "Centra"},
   {0x4C17CFF8u, "Fai controllare la cinghia."},
+  {0x4C1B8DCDu, "Autostrada"},
   {0x4C5FF914u, "Anche il tasto superiore"},
   {0x4D31742Du, "INDIETRO"},
   {0x4D467948u, "ANTEPRIMA TM COCKPIT (CARPLAY)"},
@@ -3169,6 +3186,7 @@ static const tm_tr_t TR_it[913] = {
   {0x7757C50Au, "Raggiunto l'intervallo di %s km"},
   {0x7825F7E8u, "Orario auto"},
   {0x79086D0Cu, "Dispositivi connessi: %d"},
+  {0x7910E138u, "Orbita"},
   {0x795A450Eu, "IMPOSTAZIONI RIPRISTINATE"},
   {0x795E7F41u, "Evita tocchi accidentali"},
   {0x796AAFCEu, "Russo"},
@@ -3239,6 +3257,7 @@ static const tm_tr_t TR_it[913] = {
   {0x89044C89u, "e registrazioni."},
   {0x8932CC29u, "RIDE PLAY si apre alla riconnessione."},
   {0x89B3F5A7u, "Con il blocco il touch si disattiva oltre 10 km/h,"},
+  {0x8A30909Du, "L'ora scorre sull'arco dei minuti"},
   {0x8A3443DEu, "Specchio schermo"},
   {0x8A5409F7u, "Timbro visibile"},
   {0x8A9231B4u, "per 2 s"},
@@ -3617,6 +3636,7 @@ static const tm_tr_t TR_it[913] = {
   {0xF4E40F0Cu, "INIZIO"},
   {0xF571FF8Bu, "SBLOCCA"},
   {0xF57903D0u, "Cinese"},
+  {0xF57DE9DFu, "Traffico di giorno, scie di luce di notte"},
   {0xF57FDBD3u, "Versione software"},
   {0xF5A0037Fu, "Tasto rapido flottante"},
   {0xF5FE0293u, "MINUTO"},
@@ -3663,7 +3683,7 @@ static const tm_tr_t TR_it[913] = {
   {0xFFAB4106u, "ANT."},
   {0xFFD3678Cu, "Ora salvata: %02d:%02d"},
 };
-static const tm_tr_t TR_es[913] = {
+static const tm_tr_t TR_es[918] = {
   {0x0044582Au, "Formato y ajuste manual."},
   {0x0069B9D4u, "Copia de seguridad del sistema en SD..."},
   {0x00B741D6u, "Mantén ENFOQUE"},
@@ -3809,6 +3829,7 @@ static const tm_tr_t TR_es[913] = {
   {0x28766E68u, "Inserta una Micro SD en FAT32 para grabación y telemetría."},
   {0x289397A3u, "MEDIA"},
   {0x28B8783Du, "Alta"},
+  {0x28E4A366u, "Desfase solar (min)"},
   {0x2904165Bu, "SquashFS · partición del sistema de solo lectura"},
   {0x2907A64Fu, "Naranja"},
   {0x296B5803u, "TOCA = CAMBIAR"},
@@ -3932,6 +3953,7 @@ static const tm_tr_t TR_es[913] = {
   {0x4B50D737u, "Revisa la profundidad del dibujo y la edad."},
   {0x4B997314u, "Centrar"},
   {0x4C17CFF8u, "Revisa la correa."},
+  {0x4C1B8DCDu, "Autopista"},
   {0x4C5FF914u, "El botón superior del"},
   {0x4D31742Du, "ATRÁS"},
   {0x4D467948u, "VISTA PREVIA TM COCKPIT"},
@@ -4084,6 +4106,7 @@ static const tm_tr_t TR_es[913] = {
   {0x7757C50Au, "Intervalo de %s km alcanzado"},
   {0x7825F7E8u, "Horario auto"},
   {0x79086D0Cu, "Dispositivos conectados: %d"},
+  {0x7910E138u, "Órbita"},
   {0x795A450Eu, "AJUSTES RESTABLECIDOS"},
   {0x795E7F41u, "Evita toques accidentales"},
   {0x796AAFCEu, "Ruso"},
@@ -4154,6 +4177,7 @@ static const tm_tr_t TR_es[913] = {
   {0x89044C89u, "y grabaciones."},
   {0x8932CC29u, "RIDE PLAY se abre al reconectar."},
   {0x89B3F5A7u, "Con el bloqueo, el táctil se desactiva sobre 10 km/h,"},
+  {0x8A30909Du, "La hora recorre el arco de minutos"},
   {0x8A3443DEu, "Espejo de pantalla"},
   {0x8A5409F7u, "Marca visible"},
   {0x8A9231B4u, "durante 2 s"},
@@ -4532,6 +4556,7 @@ static const tm_tr_t TR_es[913] = {
   {0xF4E40F0Cu, "INICIO"},
   {0xF571FF8Bu, "DESBLOQUEAR"},
   {0xF57903D0u, "Chino"},
+  {0xF57DE9DFu, "Tráfico de día, estelas de luz de noche"},
   {0xF57FDBD3u, "Versión de software"},
   {0xF5A0037Fu, "Botón flotante en"},
   {0xF5FE0293u, "MINUTO"},
@@ -4578,7 +4603,7 @@ static const tm_tr_t TR_es[913] = {
   {0xFFAB4106u, "DELANT."},
   {0xFFD3678Cu, "Hora guardada: %02d:%02d"},
 };
-static const tm_tr_t TR_pt[913] = {
+static const tm_tr_t TR_pt[918] = {
   {0x0044582Au, "Formato e ajuste manual."},
   {0x0069B9D4u, "A guardar cópia de segurança no SD..."},
   {0x00B741D6u, "Mantenha FOCO"},
@@ -4724,6 +4749,7 @@ static const tm_tr_t TR_pt[913] = {
   {0x28766E68u, "Insira um cartão Micro SD em FAT32 para gravação e telemetria."},
   {0x289397A3u, "MÉDIA"},
   {0x28B8783Du, "Alta"},
+  {0x28E4A366u, "Desvio solar (min)"},
   {0x2904165Bu, "SquashFS · partição do sistema só de leitura"},
   {0x2907A64Fu, "Laranja"},
   {0x296B5803u, "TOCAR = MUDAR"},
@@ -4847,6 +4873,7 @@ static const tm_tr_t TR_pt[913] = {
   {0x4B50D737u, "Verifique o sulco e a idade dos pneus."},
   {0x4B997314u, "Centrar"},
   {0x4C17CFF8u, "Verifique a correia."},
+  {0x4C1B8DCDu, "Autoestrada"},
   {0x4C5FF914u, "O botão superior do"},
   {0x4D31742Du, "VOLTAR"},
   {0x4D467948u, "PRÉ-VISÃO TM COCKPIT"},
@@ -4999,6 +5026,7 @@ static const tm_tr_t TR_pt[913] = {
   {0x7757C50Au, "Intervalo de %s km atingido"},
   {0x7825F7E8u, "Horário auto"},
   {0x79086D0Cu, "Dispositivos ligados: %d"},
+  {0x7910E138u, "Órbita"},
   {0x795A450Eu, "DEFINIÇÕES REPOSTAS"},
   {0x795E7F41u, "Evita toques acidentais"},
   {0x796AAFCEu, "Russo"},
@@ -5069,6 +5097,7 @@ static const tm_tr_t TR_pt[913] = {
   {0x89044C89u, "e gravações."},
   {0x8932CC29u, "RIDE PLAY abre ao voltar a ligar."},
   {0x89B3F5A7u, "Com o bloqueio, o tátil desliga acima de 10 km/h,"},
+  {0x8A30909Du, "A hora percorre o arco dos minutos"},
   {0x8A3443DEu, "Espelho de ecrã"},
   {0x8A5409F7u, "Carimbo visível"},
   {0x8A9231B4u, "por 2 s"},
@@ -5447,6 +5476,7 @@ static const tm_tr_t TR_pt[913] = {
   {0xF4E40F0Cu, "INÍCIO"},
   {0xF571FF8Bu, "DESBLOQUEAR"},
   {0xF57903D0u, "Chinês"},
+  {0xF57DE9DFu, "Trânsito de dia, rastos de luz à noite"},
   {0xF57FDBD3u, "Versão de software"},
   {0xF5A0037Fu, "Botão flutuante no"},
   {0xF5FE0293u, "MINUTO"},
@@ -5493,7 +5523,7 @@ static const tm_tr_t TR_pt[913] = {
   {0xFFAB4106u, "FRENTE"},
   {0xFFD3678Cu, "Hora guardada: %02d:%02d"},
 };
-static const tm_tr_t TR_nl[913] = {
+static const tm_tr_t TR_nl[918] = {
   {0x0044582Au, "Formaat en handmatige instelling."},
   {0x0069B9D4u, "Huidig systeem back-uppen naar SD..."},
   {0x00B741D6u, "Houd FOCUS vast"},
@@ -5639,6 +5669,7 @@ static const tm_tr_t TR_nl[913] = {
   {0x28766E68u, "Plaats een FAT32-geformatteerde Micro SD voor opname en telemetrie."},
   {0x289397A3u, "GEMIDDELD"},
   {0x28B8783Du, "Hoog"},
+  {0x28E4A366u, "Zonne-offset (min)"},
   {0x2904165Bu, "SquashFS · alleen-lezen systeempartitie"},
   {0x2907A64Fu, "Oranje"},
   {0x296B5803u, "TIK = WIJZIGEN"},
@@ -5762,6 +5793,7 @@ static const tm_tr_t TR_nl[913] = {
   {0x4B50D737u, "Controleer profieldiepte en leeftijd van de banden."},
   {0x4B997314u, "Centreren"},
   {0x4C17CFF8u, "Laat de riem controleren."},
+  {0x4C1B8DCDu, "Snelweg"},
   {0x4C5FF914u, "Ook met de bovenste"},
   {0x4D31742Du, "TERUG"},
   {0x4D467948u, "TM COCKPIT VOORBEELD"},
@@ -5914,6 +5946,7 @@ static const tm_tr_t TR_nl[913] = {
   {0x7757C50Au, "Interval van %s km bereikt"},
   {0x7825F7E8u, "Auto-schema"},
   {0x79086D0Cu, "Verbonden apparaten: %d"},
+  {0x7910E138u, "Orbit"},
   {0x795A450Eu, "FABRIEKSINSTELLINGEN HERSTELD"},
   {0x795E7F41u, "Voorkomt per ongeluk"},
   {0x796AAFCEu, "Russisch"},
@@ -5984,6 +6017,7 @@ static const tm_tr_t TR_nl[913] = {
   {0x89044C89u, "en opnames."},
   {0x8932CC29u, "RIDE PLAY opent bij opnieuw verbinden."},
   {0x89B3F5A7u, "Met de vergrendeling werkt aanraken niet boven 10 km/u,"},
+  {0x8A30909Du, "Het uur loopt langs de minutenboog"},
   {0x8A3443DEu, "Schermspiegeling"},
   {0x8A5409F7u, "Stempel zichtbaar"},
   {0x8A9231B4u, "gedurende 2 s"},
@@ -6362,6 +6396,7 @@ static const tm_tr_t TR_nl[913] = {
   {0xF4E40F0Cu, "BEGIN"},
   {0xF571FF8Bu, "ONTGRENDEL"},
   {0xF57903D0u, "Chinees"},
+  {0xF57DE9DFu, "Overdag verkeer, 's nachts lichtsporen"},
   {0xF57FDBD3u, "Softwareversie"},
   {0xF5A0037Fu, "Zwevende snelknop"},
   {0xF5FE0293u, "MINUUT"},
@@ -6408,7 +6443,7 @@ static const tm_tr_t TR_nl[913] = {
   {0xFFAB4106u, "VOOR"},
   {0xFFD3678Cu, "Tijd opgeslagen: %02d:%02d"},
 };
-static const tm_tr_t TR_pl[913] = {
+static const tm_tr_t TR_pl[918] = {
   {0x0044582Au, "Format i ręczne ustawienie."},
   {0x0069B9D4u, "Kopia zapasowa systemu na SD..."},
   {0x00B741D6u, "Przytrzymaj SKUPIENIE"},
@@ -6554,6 +6589,7 @@ static const tm_tr_t TR_pl[913] = {
   {0x28766E68u, "Włóż kartę Micro SD w FAT32 do nagrywania i telemetrii."},
   {0x289397A3u, "ŚREDNIA"},
   {0x28B8783Du, "Wysoka"},
+  {0x28E4A366u, "Przesunięcie słońca (min)"},
   {0x2904165Bu, "SquashFS · partycja systemowa tylko do odczytu"},
   {0x2907A64Fu, "Pomarańczowy"},
   {0x296B5803u, "DOTKNIJ = ZMIEŃ"},
@@ -6677,6 +6713,7 @@ static const tm_tr_t TR_pl[913] = {
   {0x4B50D737u, "Sprawdź głębokość bieżnika i wiek opon."},
   {0x4B997314u, "Wyśrodkuj"},
   {0x4C17CFF8u, "Zleć kontrolę paska."},
+  {0x4C1B8DCDu, "Autostrada"},
   {0x4C5FF914u, "Także górnym przyciskiem"},
   {0x4D31742Du, "WSTECZ"},
   {0x4D467948u, "PODGLĄD TM COCKPIT"},
@@ -6829,6 +6866,7 @@ static const tm_tr_t TR_pl[913] = {
   {0x7757C50Au, "Osiągnięto interwał %s km"},
   {0x7825F7E8u, "Auto-harmonogram"},
   {0x79086D0Cu, "Połączone urządzenia: %d"},
+  {0x7910E138u, "Orbita"},
   {0x795A450Eu, "PRZYWRÓCONO FABRYCZNE"},
   {0x795E7F41u, "Zapobiega przypadkowemu"},
   {0x796AAFCEu, "Rosyjski"},
@@ -6899,6 +6937,7 @@ static const tm_tr_t TR_pl[913] = {
   {0x89044C89u, "i nagraniach."},
   {0x8932CC29u, "RIDE PLAY otworzy się po połączeniu."},
   {0x89B3F5A7u, "Z blokadą dotyk wyłącza się powyżej 10 km/h,"},
+  {0x8A30909Du, "Godzina wędruje po łuku minut"},
   {0x8A3443DEu, "Lustro ekranu"},
   {0x8A5409F7u, "Znacznik widoczny"},
   {0x8A9231B4u, "przez 2 s"},
@@ -7277,6 +7316,7 @@ static const tm_tr_t TR_pl[913] = {
   {0xF4E40F0Cu, "POCZĄTEK"},
   {0xF571FF8Bu, "ODBLOKUJ"},
   {0xF57903D0u, "Chiński"},
+  {0xF57DE9DFu, "W dzień ruch, w nocy smugi świateł"},
   {0xF57FDBD3u, "Wersja oprogramowania"},
   {0xF5A0037Fu, "Pływający przycisk"},
   {0xF5FE0293u, "MINUTA"},
@@ -7323,7 +7363,7 @@ static const tm_tr_t TR_pl[913] = {
   {0xFFAB4106u, "PRZÓD"},
   {0xFFD3678Cu, "Zapisano czas: %02d:%02d"},
 };
-static const tm_tr_t TR_ru[913] = {
+static const tm_tr_t TR_ru[918] = {
   {0x0044582Au, "Формат и ручная настройка."},
   {0x0069B9D4u, "Резервное копирование на SD..."},
   {0x00B741D6u, "Удерживайте ФОКУС"},
@@ -7469,6 +7509,7 @@ static const tm_tr_t TR_ru[913] = {
   {0x28766E68u, "Вставьте карту Micro SD (FAT32) для записи и телеметрии."},
   {0x289397A3u, "СРЕДНЯЯ"},
   {0x28B8783Du, "Высокая"},
+  {0x28E4A366u, "Сдвиг солнца (мин)"},
   {0x2904165Bu, "SquashFS · системный раздел только для чтения"},
   {0x2907A64Fu, "Оранжевый"},
   {0x296B5803u, "НАЖМИТЕ = ИЗМ."},
@@ -7592,6 +7633,7 @@ static const tm_tr_t TR_ru[913] = {
   {0x4B50D737u, "Проверьте глубину протектора и возраст шин."},
   {0x4B997314u, "По центру"},
   {0x4C17CFF8u, "Проверьте ремень."},
+  {0x4C1B8DCDu, "Автострада"},
   {0x4C5FF914u, "Также верхней кнопкой"},
   {0x4D31742Du, "НАЗАД"},
   {0x4D467948u, "ПРЕДПРОСМОТР TM КОКПИТ"},
@@ -7744,6 +7786,7 @@ static const tm_tr_t TR_ru[913] = {
   {0x7757C50Au, "Достигнут интервал %s км"},
   {0x7825F7E8u, "Авто-расписание"},
   {0x79086D0Cu, "Подключено устройств: %d"},
+  {0x7910E138u, "Орбита"},
   {0x795A450Eu, "НАСТРОЙКИ СБРОШЕНЫ"},
   {0x795E7F41u, "Защищает экран от"},
   {0x796AAFCEu, "Русский"},
@@ -7814,6 +7857,7 @@ static const tm_tr_t TR_ru[913] = {
   {0x89044C89u, "и записях."},
   {0x8932CC29u, "RIDE PLAY откроется при подключении."},
   {0x89B3F5A7u, "С блокировкой касания отключаются выше 10 км/ч,"},
+  {0x8A30909Du, "Час движется по дуге минут"},
   {0x8A3443DEu, "Зеркало экрана"},
   {0x8A5409F7u, "Метка видна"},
   {0x8A9231B4u, "в течение 2 с"},
@@ -8192,6 +8236,7 @@ static const tm_tr_t TR_ru[913] = {
   {0xF4E40F0Cu, "НАЧАЛО"},
   {0xF571FF8Bu, "СНЯТЬ ЗАЩИТУ"},
   {0xF57903D0u, "Китайский"},
+  {0xF57DE9DFu, "Днём поток машин, ночью следы огней"},
   {0xF57FDBD3u, "Версия ПО"},
   {0xF5A0037Fu, "Плавающая кнопка"},
   {0xF5FE0293u, "МИНУТА"},
@@ -8238,6 +8283,6 @@ static const tm_tr_t TR_ru[913] = {
   {0xFFAB4106u, "ПЕРЕД"},
   {0xFFD3678Cu, "Время сохранено: %02d:%02d"},
 };
-#define TM_LANG_N 913
+#define TM_LANG_N 918
 static const tm_tr_t * const TM_LANG_TAB[9] = { TR_en, TR_de, TR_fr, TR_it, TR_es, TR_pt, TR_nl, TR_pl, TR_ru };
 #endif /* TM_LANG_H */

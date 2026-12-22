@@ -28,7 +28,7 @@
 #define TM_SLOT_SIZE    0x080000u   /* 512 KB */
 #define TM_SLOT_HDR_SZ  64u
 #define TM_SLOT_MAX_GZ  (TM_SLOT_SIZE - TM_SLOT_HDR_SZ)
-#define TM_BASE_VER     100206u     /* v1.2.6 Cam Ormani + TZ Solar Base surumu */
+#define TM_BASE_VER     100207u     /* v1.2.7 Orman + Otoyol + Uydu + Solar Base */
 
 typedef struct {
     uint32_t magic;

@@ -1,5 +1,5 @@
 /* ==========================================================================
- * tm_scene.inc — M535 Yasayan Manzara Temalari (6: Kanyon, 7: Sahil Yolu, 8: Cam Ormani)
+ * tm_scene.inc — M535 Yasayan Manzara Temalari (6: Kanyon, 7: Sahil, 8: Orman, 9: Otoyol, 10: Uydu)
  *
  * Katmanli cizim:
  *   1) sc_base (854x480 ARGB) : <isik>_taban.jpg + alt karartma + tabela direkleri
@@ -83,6 +83,20 @@ static const sc_pt_t ORMAN_MOTOR[101] = {
     {391,277}
 };
 
+static const sc_pt_t OTOYOL_MOTOR[101] = {
+    {441,387},{440,386},{438,385},{435,383},{433,381},{430,379},{428,377},{425,376},{423,374},{421,372},
+    {419,370},{417,368},{415,366},{413,364},{411,362},{410,361},{408,359},{406,357},{405,355},{403,354},
+    {402,352},{400,350},{399,349},{397,347},{396,346},{395,344},{393,343},{392,341},{391,340},{390,338},
+    {389,337},{388,335},{387,334},{386,333},{385,331},{384,330},{384,329},{383,327},{382,326},{382,325},
+    {381,324},{380,323},{380,321},{379,320},{379,319},{378,318},{378,317},{378,316},{377,315},{377,314},
+    {377,313},{377,312},{376,311},{376,310},{376,309},{376,308},{376,307},{376,306},{376,305},{376,305},
+    {376,304},{376,303},{377,302},{377,301},{377,300},{377,300},{377,299},{378,298},{378,297},{378,297},
+    {379,296},{379,295},{379,295},{380,294},{380,293},{381,293},{381,292},{382,291},{382,291},{383,290},
+    {384,290},{384,289},{385,289},{386,288},{386,288},{387,287},{388,287},{388,286},{389,286},{390,285},
+    {391,285},{392,284},{392,284},{393,283},{394,283},{395,283},{396,282},{397,282},{398,282},{399,282},
+    {399,282}
+};
+
 typedef struct {
     const char *sub;          /* /usr/share/tmos/<sub>/ */
     int on_per_light;         /* 1: <isik>_on.png, 0: maske_on.png */
@@ -92,11 +106,13 @@ typedef struct {
 } sc_def_t;
 
 #define SC_DEF_BASE 6
-#define SC_DEF_CNT  3
+#define SC_DEF_CNT  5
 static const sc_def_t SC_DEFS[SC_DEF_CNT] = {
     { "kanyon", 0, 0, 0xFF8B8F90u, 0xFFFFFFFFu, 0xFF6B3A1Eu, 0xFF4E2A15u, 0xFFFFFFFFu, KANYON_MOTOR }, /* 6 */
     { "sahil",  0, 1, 0xFF7D868Cu, 0xFFFFFFFFu, 0xFF0F55B0u, 0xFF0A3D82u, 0xFFFFFFFFu, SAHIL_MOTOR  }, /* 7 */
     { "orman",  0, 0, 0xFF5D4A38u, 0xFF14181Au, 0xFFFFFFFFu, 0xFFD5DAD8u, 0xFF14181Au, ORMAN_MOTOR  }, /* 8 */
+    { "otoyol", 1, 0, 0xFF8B9296u, 0xFFFFFFFFu, 0xFF0A7A3Du, 0xFF07592Cu, 0xFFFFFFFFu, OTOYOL_MOTOR }, /* 9 */
+    { "uydu",   1, 0, 0,           0,           0,           0,           0,           NULL         }, /* 10 */
 };
 
 static const char * const SC_LIGHT_NAME[4] = { "sabah", "gunduz", "gunbatimi", "gece" };
@@ -393,7 +409,7 @@ static int draw_menu_scene(int sahne)
     const sc_def_t *def;
     int need_scene, need_light;
 
-    if (sahne < SC_DEF_BASE || sahne >= SC_DEF_BASE + SC_DEF_CNT) return -1;
+    if (sahne < SC_DEF_BASE || sahne >= 10) return -1;
     def = &SC_DEFS[sahne - SC_DEF_BASE];
     if (!sc_alloc_bufs(def->has_su)) return -1;
 
@@ -550,6 +566,260 @@ static int draw_menu_scene(int sahne)
         HR[H_MODE][0] = HR[H_MODE][2] = 0;
     }
 
+    return 0;
+}
+
+/* ---------------------------------------------------------------- Uydu (g_dash = 10) */
+#define UY_PI 3.14159265f
+#define UY_PX 427
+#define UY_PY 440
+#define UY_RT 385.0f
+#define UY_RS 258.0f
+#define UY_RD 86.0f
+
+typedef struct {
+    uint32_t d0, d1, num, a0, a1, ink, hot, sh;
+    int sa;
+} uy_pal_t;
+
+static const uy_pal_t UY_PAL[2] = {
+    { 0xFF1D5445u, 0xFF0C2F26u, 0xFFF3F6EEu, 0xFFFBFCFAu, 0xFF8F9C96u, 0xFF14261Fu, 0xFFD8400Fu, 0xFF0C201Au, 107 }, /* gunduz */
+    { 0xFFEAF8D2u, 0xFFB4D79Au, 0xFF0B2219u, 0xFF5E7F73u, 0xFF20392Fu, 0xFFDCEFD6u, 0xFFFF6433u, 0xFF000000u, 153 }  /* gece */
+};
+
+static float uy_c01(float v) { return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v); }
+
+static void uy_px(int x, int y, uint32_t c, int a)
+{
+    if (x < 0 || y < 0 || x >= CW || y >= CH) return;
+    px_blend(x, y, c, a * (255 - sc_on[y * CW + x]) / 255);
+}
+
+static void uy_poly(const float p[][2], int n, float soft, int alpha,
+                    uint32_t c0, uint32_t c1, float ca, float sa)
+{
+    float e[4][4], fx0 = 1e9f, fy0 = 1e9f, fx1 = -1e9f, fy1 = -1e9f;
+    int i, x, y, x0, y0, x1, y1;
+    for (i = 0; i < n; i++) {
+        const float *a = p[i], *b = p[(i + 1) % n];
+        float dx = b[0] - a[0], dy = b[1] - a[1], l = sqrtf(dx * dx + dy * dy);
+        e[i][0] = -dy / l; e[i][1] = dx / l; e[i][2] = a[0]; e[i][3] = a[1];
+        fx0 = fminf(fx0, a[0]); fx1 = fmaxf(fx1, a[0]);
+        fy0 = fminf(fy0, a[1]); fy1 = fmaxf(fy1, a[1]);
+    }
+    x0 = (int)fmaxf(0, fx0 - soft); x1 = (int)fminf(CW - 1, fx1 + soft + 1);
+    y0 = (int)fmaxf(0, fy0 - soft); y1 = (int)fminf(CH - 1, fy1 + soft + 1);
+    for (y = y0; y <= y1; y++)
+        for (x = x0; x <= x1; x++) {
+            float d = 1e9f, k;
+            uint32_t c = c0;
+            for (i = 0; i < n; i++)
+                d = fminf(d, (x + 0.5f - e[i][2]) * e[i][0] + (y + 0.5f - e[i][3]) * e[i][1]);
+            k = d / soft + 0.5f;
+            if (k <= 0.0f) continue;
+            if (c1) c = mix(c0, c1, (int)(255 * uy_c01(((x - UY_PX) * ca + (y - UY_PY) * sa + 24.0f) / 48.0f)));
+            uy_px(x, y, c, (int)(uy_c01(k) * alpha));
+        }
+}
+
+static void uy_rot(const float q[][2], float p[][2], int n, float ca, float sa, float ox, float oy)
+{
+    int i;
+    for (i = 0; i < n; i++) {
+        p[i][0] = UY_PX + q[i][0] * ca - q[i][1] * sa + ox;
+        p[i][1] = UY_PY + q[i][0] * sa + q[i][1] * ca + oy;
+    }
+}
+
+static void uy_disk(float cx, float cy, const uy_pal_t *p)
+{
+    int x, y;
+    for (y = (int)(cy - UY_RD - 8); y < cy + UY_RD + 26; y++)
+        for (x = (int)(cx - UY_RD - 12); x < cx + UY_RD + 22; x++) {
+            float dx = x + 0.5f - cx, dy = y + 0.5f - cy, r = sqrtf(dx * dx + dy * dy);
+            if (r > UY_RD - 1) {
+                float rs = sqrtf((dx - 5) * (dx - 5) + (dy - 9) * (dy - 9));
+                float k = (UY_RD - rs) / 20.0f + 0.5f;
+                if (k > 0) uy_px(x, y, p->sh, (int)(uy_c01(k) * p->sa));
+            }
+            if (r < UY_RD + 0.5f) {
+                int t = (int)(255 * uy_c01(((dx + 50) * 100 + (dy + UY_RD) * 2 * UY_RD) / (10000 + 4 * UY_RD * UY_RD)));
+                float rim = r - (UY_RD - 4) + 0.5f;
+                uint32_t c = mix(p->d0, p->d1, t);
+                if (rim > 0) c = mix(c, mix(p->a0, p->a1, t), (int)(255 * uy_c01(rim)));
+                uy_px(x, y, c, (int)(255 * uy_c01(UY_RD - r + 0.5f)));
+            }
+        }
+}
+
+static void uy_num(const ui_font_t *f, int cx, int ybase, const char *s, uint32_t c)
+{
+    int x = cx - ftext_w(f, s) / 2, xx, yy;
+    while (*s) {
+        const ui_glyph_t *g = fglyph(f, u8next(&s));
+        if (!g) continue;
+        for (yy = 0; yy < g->h; yy++)
+            for (xx = 0; xx < g->w; xx++)
+                uy_px(x + g->xoff + xx, ybase + g->yoff + yy, c, f->data[g->off + yy * g->w + xx]);
+        x += g->adv;
+    }
+}
+
+static void uy_arc(float brk, uint32_t c)
+{
+    const float q0 = -0.97f * UY_PI, q1 = q0 + 0.94f * UY_PI * brk;
+    const float ax = 100 * cosf(q0), ay = 100 * sinf(q0), bx = 100 * cosf(q1), by = 100 * sinf(q1);
+    int x, y;
+    for (y = UY_PY - 106; y < CH; y++)
+        for (x = UY_PX - 106; x <= UY_PX + 106; x++) {
+            float dx = x + 0.5f - UY_PX, dy = y + 0.5f - UY_PY;
+            float r = sqrtf(dx * dx + dy * dy), d = fabsf(r - 100), a;
+            if (d > 5.0f) continue;
+            a = atan2f(dy, dx);
+            if (a > UY_PI / 2) a -= 2 * UY_PI;
+            if (a < q0 || a > q1)
+                d = fminf(sqrtf((dx - ax) * (dx - ax) + (dy - ay) * (dy - ay)),
+                          sqrtf((dx - bx) * (dx - bx) + (dy - by) * (dy - by)));
+            if (d < 5.0f) px_blend(x, y, c, (int)(255 * uy_c01(5.0f - d)));
+        }
+}
+
+static void uy_draw_moving(const uy_pal_t *p, int hh, int mm, float brk)
+{
+    static const float ARM[4][2] = { {-26, 0}, {-13, -258}, {13, -258}, {26, 0} };
+    static const float TRI[3][2] = { {-15, -336}, {0, -363}, {15, -336} };
+    static const int ORDER[3] = { 1, -1, 0 };
+    const float rad = UY_PI / 180.0f, base = mm * 2.0f - 60.0f;
+    float q[4][2];
+    char b[4];
+    int i, tx, ty;
+
+    for (i = 0; i < 3; i++) {
+        int j = ORDER[i];
+        float a = (base + j * 120) * rad, ca = cosf(a), sa = sinf(a);
+        float x = UY_PX + UY_RS * sa, y = UY_PY - UY_RS * ca;
+        if (y > CH + UY_RD) continue;
+        uy_rot(ARM, q, 4, ca, sa, 5, 9);  uy_poly(q, 4, 16, p->sa, p->sh, 0, 0, 0);
+        uy_rot(ARM, q, 4, ca, sa, 0, 0);  uy_poly(q, 4, 1, 255, p->a0, p->a1, ca, sa);
+        if (j == 0) {
+            uy_rot(TRI, q, 3, ca, sa, 2, 3);  uy_poly(q, 3, 5, p->sa, p->sh, 0, 0, 0);
+            uy_rot(TRI, q, 3, ca, sa, 0, 0);  uy_poly(q, 3, 1, 255, p->hot, 0, 0, 0);
+        }
+        uy_disk(x, y, p);
+        snprintf(b, sizeof b, "%02d", (hh - j + 24) % 24);
+        uy_num(&F_S116, (int)(x + 0.5f), (int)(y + 0.5f) + 41, b, p->num);
+    }
+
+    tx = (int)(UY_PX + UY_RT * sinf(base * rad) + 0.5f);
+    ty = (int)(UY_PY - UY_RT * cosf(base * rad) + 0.5f);
+    rrect(tx - 36, ty - 26, 72, 58, 15, mix(p->hot, p->sh, 90), mix(p->hot, p->sh, 90), 0, 0);
+    rrect(tx - 36, ty - 29, 72, 58, 15, p->hot, p->hot, 0, 0);
+    snprintf(b, sizeof b, "%02d", mm);
+    ftext_c(&F_S46, tx, ty + 16 - F_S46.ascent, b, 0xFFFFFFFFu);
+
+    uy_arc(uy_c01(brk), p->hot);
+}
+
+static int draw_menu_uydu(void)
+{
+    static const char * const DAYS_TR[7] = {
+        "Pazar", "Pazartesi", "Sal\xC4\xB1", "\xC3\x87" "ar\xC5\x9F" "amba",
+        "Per\xC5\x9F" "embe", "Cuma", "Cumartesi"
+    };
+    static const char * const MONS_TR[12] = {
+        "Ocak", "\xC5\x9E" "ubat", "Mart", "Nisan", "May\xC4\xB1s", "Haziran",
+        "Temmuz", "A\xC4\x9Fustos", "Eyl\xC3\xBCl", "Ekim", "Kas\xC4\xB1m", "Aral\xC4\xB1k"
+    };
+    time_t tt = time(NULL);
+    struct tm *lt = localtime(&tt);
+    int hh = lt ? lt->tm_hour : 12, mm = lt ? lt->tm_min : 0;
+    int cm = hh * 60 + mm;
+    int is_night = night_now() ? 1 : 0;
+    int light = is_night ? 3 : 1; /* gece / gunduz */
+    const uy_pal_t *pal = &UY_PAL[is_night];
+    float brk = 0.0f;
+    char sday[24], sdate[32];
+    int i;
+
+    if (!sc_alloc_bufs(0)) return -1;
+    if (sc_cur_scene != 10 || sc_cur_light != light) {
+        char mfn[32];
+        sc_cur_scene = -1;
+        sc_cur_light = -1;
+        snprintf(mfn, sizeof mfn, "%s_on.png", SC_LIGHT_NAME[light]);
+        if (sc_load_mask("uydu", mfn, sc_on) != 0) return -1;
+        if (sc_load_base("uydu", light, 0, 0) != 0) return -1; /* alt karartma & direk YOK */
+        sc_cur_scene = 10;
+        sc_cur_light = light;
+    }
+    clock_min = cm;
+
+    memcpy(cv, sc_base, (size_t)CW * CH * 4);
+    if (BREAK_MINS[g_break_idx] > 0) {
+        brk = (float)(BREAK_MINS[g_break_idx] - g_break_rem_min) / (float)BREAK_MINS[g_break_idx];
+        brk = uy_c01(brk);
+    }
+    uy_draw_moving(pal, hh, mm, brk);
+
+    /* Gobek (Ride Play) basili efekti + yazi */
+    if (press == H_CP) {
+        int rx, ry;
+        for (ry = 328; ry < CH; ry++)
+            for (rx = 315; rx < 539; rx++) {
+                float dx = rx + 0.5f - UY_PX, dy = ry + 0.5f - UY_PY;
+                if (dx * dx + dy * dy <= 86.0f * 86.0f) px_blend(rx, ry, pal->ink, 36);
+            }
+    }
+    ftext_c(&F_B24, 427, 462 - F_B24.ascent, "Ride Play", pal->num);
+    HR[H_CP][0] = 315; HR[H_CP][1] = 328; HR[H_CP][2] = 224; HR[H_CP][3] = 152;
+
+    /* Sol ust: gun + tarih + 3 baglanti isareti (x <= 285) */
+    if (lt) {
+        snprintf(sday, sizeof sday, "%s", DAYS_TR[lt->tm_wday % 7]);
+        snprintf(sdate, sizeof sdate, "%d %s", lt->tm_mday, MONS_TR[lt->tm_mon % 12]);
+    } else {
+        snprintf(sday, sizeof sday, "Trip Mate");
+        sdate[0] = 0;
+    }
+    ftext(&F_B28, 26, 42 - F_B28.ascent, sday, pal->ink);
+    if (sdate[0]) ftext(&F_B22, 26, 70 - F_B22.ascent, sdate, pal->ink);
+    {
+        int ix = 26 + ftext_w(&F_B28, sday) + 12;
+        if (ix + 96 <= 285) {
+            icon(&IC_sdyok_28, ix, 18, T.accent);
+            icon(&IC_wifi_28, ix + 34, 18, engine_ok ? T.good : T.mute);
+            icon(&IC_bt_28, ix + 68, 18, engine_ok ? T.good : T.mute);
+        }
+    }
+    /* Sag ust: Trip Mate + logo (golgesiz) */
+    {
+        int lw = ftext_w(&F_B24, "Trip Mate");
+        ftext(&F_B24, CW - 24 - lw, 20, "Trip Mate", pal->ink);
+        logo(CW - 24 - lw - 8 - UI_LOGO_W, 14);
+    }
+
+    /* Alt 4 dugme */
+    {
+        static const int BX[4] = { 18, 134, 612, 728 };
+        static const int ID[4] = { H_BRI, H_MOLA, H_FOCUS, H_SET };
+        static const char * const LB[4] = { "PARLAKLIK", "MOLA", "ODAK", "AYARLAR" };
+        const ui_icon_t *IC[4] = { &IC_gunduz_36, &IC_mola_30, &IC_odak_36, &IC_ayar_36 };
+        for (i = 0; i < 4; i++) {
+            int bx = BX[i], by = 398, bw = 108, bh = 78;
+            if (press == ID[i]) {
+                int rx, ry;
+                for (ry = by; ry < by + bh; ry++)
+                    for (rx = bx; rx < bx + bw; rx++)
+                        px_blend(rx, ry, pal->ink, 36);
+            }
+            icon(IC[i], bx + (bw - IC[i]->w) / 2, 426 - IC[i]->h / 2, pal->ink);
+            ftext_c(&F_B14, bx + bw / 2, 465 - F_B14.ascent, TR(LB[i]), pal->ink);
+            HR[ID[i]][0] = bx; HR[ID[i]][1] = by; HR[ID[i]][2] = bw; HR[ID[i]][3] = bh;
+        }
+        HR[H_ACT][0] = HR[H_ACT][2] = 0;
+        HR[H_BADGE][0] = HR[H_BADGE][2] = 0;
+        HR[H_MODE][0] = HR[H_MODE][2] = 0;
+    }
     return 0;
 }
 

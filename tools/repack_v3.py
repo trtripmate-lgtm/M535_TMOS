@@ -139,6 +139,29 @@ if os.path.isdir(orman_src):
             shutil.copy2(sf, df)
             os.chmod(df, 0o644)
 
+otoyol_src = os.path.join(sc_src, "2_otoyol")
+if os.path.isdir(otoyol_src):
+    otoyol_dst = os.path.join(sc_dst, "otoyol")
+    os.makedirs(otoyol_dst, exist_ok=True)
+    for fn in ("sabah_taban.jpg", "gunduz_taban.jpg", "gunbatimi_taban.jpg", "gece_taban.jpg",
+               "sabah_on.png", "gunduz_on.png", "gunbatimi_on.png", "gece_on.png"):
+        sf = os.path.join(otoyol_src, fn)
+        if os.path.exists(sf):
+            df = os.path.join(otoyol_dst, fn)
+            shutil.copy2(sf, df)
+            os.chmod(df, 0o644)
+
+uydu_src = os.path.join(sc_src, "5_uydu")
+if os.path.isdir(uydu_src):
+    uydu_dst = os.path.join(sc_dst, "uydu")
+    os.makedirs(uydu_dst, exist_ok=True)
+    for fn in ("gunduz_taban.jpg", "gece_taban.jpg", "gunduz_on.png", "gece_on.png"):
+        sf = os.path.join(uydu_src, fn)
+        if os.path.exists(sf):
+            df = os.path.join(uydu_dst, fn)
+            shutil.copy2(sf, df)
+            os.chmod(df, 0o644)
+
 # 5) SquashFS XZ (256K blok) paketle
 if os.path.exists(OUT_SQFS):
     os.remove(OUT_SQFS)

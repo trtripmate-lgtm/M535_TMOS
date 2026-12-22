@@ -1,4 +1,4 @@
-﻿/* ==========================================================================
+/* ==========================================================================
  * tm_solar.inc — M535 Evrensel Saat Dilimi (30 dk adim) + Gun Dogumu/Batimi
  *
  * Tum dunyadaki saat dilimleri 30 dakikalik adimlarla (UTC-12:00 .. UTC+14:00)
@@ -25,8 +25,8 @@ static void tm_tz_fmt(int tz_half, char *out, size_t cap)
     snprintf(out, cap, "UTC%c%02d:%02d", neg ? '-' : '+', hh, mm);
 }
 
-/* NOAA yaklasik gun dogumu / gun batimi hesabi (yerel dakika 0..1439) */
-static void tm_solar_calc(int tz_half, int yday, int *out_sr, int *out_ss)
+/* NOAA yaklasik gun dogumu / gun batimi hesabi (sivil alacakaranlik 96°, yerel dakika 0..1439) */
+static void tm_solar_calc(int tz_half, int yday, int ofs_min, int *out_sr, int *out_ss)
 {
     double deg2rad = 3.141592653589793 / 180.0;
     double tz_h = (double)tz_half * 0.5;
@@ -40,14 +40,14 @@ static void tm_solar_calc(int tz_half, int yday, int *out_sr, int *out_ss)
     decl = 0.006918 - 0.399912 * cos(g) + 0.070257 * sin(g)
            - 0.006758 * cos(2.0 * g) + 0.000907 * sin(2.0 * g)
            - 0.002697 * cos(3.0 * g) + 0.001480 * sin(3.0 * g);
-    cos_ha = (cos(90.833 * deg2rad) / (cos(lat_r) * cos(decl))) - tan(lat_r) * tan(decl);
+    cos_ha = (cos(96.0 * deg2rad) / (cos(lat_r) * cos(decl))) - tan(lat_r) * tan(decl);
 
     if (cos_ha > 1.0) { *out_sr = 720; *out_ss = 720; return; }
     if (cos_ha < -1.0) { *out_sr = 0; *out_ss = 1439; return; }
     ha_deg = acos(cos_ha) / deg2rad;
 
-    sr = 720.0 - 4.0 * (lon + ha_deg) - eqtime + tz_h * 60.0;
-    ss = 720.0 - 4.0 * (lon - ha_deg) - eqtime + tz_h * 60.0;
+    sr = 720.0 - 4.0 * (lon + ha_deg) - eqtime + tz_h * 60.0 + (double)ofs_min;
+    ss = 720.0 - 4.0 * (lon - ha_deg) - eqtime + tz_h * 60.0 + (double)ofs_min;
 
     while (sr < 0.0) sr += 1440.0;
     while (sr >= 1440.0) sr -= 1440.0;
