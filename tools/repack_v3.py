@@ -128,6 +128,17 @@ if os.path.isdir(sahil_src):
             shutil.copy2(sf, df)
             os.chmod(df, 0o644)
 
+orman_src = os.path.join(sc_src, "1_cam_ormani")
+if os.path.isdir(orman_src):
+    orman_dst = os.path.join(sc_dst, "orman")
+    os.makedirs(orman_dst, exist_ok=True)
+    for fn in ("sabah_taban.jpg", "gunduz_taban.jpg", "gunbatimi_taban.jpg", "gece_taban.jpg", "maske_on.png"):
+        sf = os.path.join(orman_src, fn)
+        if os.path.exists(sf):
+            df = os.path.join(orman_dst, fn)
+            shutil.copy2(sf, df)
+            os.chmod(df, 0o644)
+
 # 5) SquashFS XZ (256K blok) paketle
 if os.path.exists(OUT_SQFS):
     os.remove(OUT_SQFS)

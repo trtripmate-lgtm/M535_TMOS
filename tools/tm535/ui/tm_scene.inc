@@ -1,5 +1,5 @@
 /* ==========================================================================
- * tm_scene.inc — M535 Yasayan Manzara Temalari (6: Kanyon, 7: Sahil Yolu)
+ * tm_scene.inc — M535 Yasayan Manzara Temalari (6: Kanyon, 7: Sahil Yolu, 8: Cam Ormani)
  *
  * Katmanli cizim:
  *   1) sc_base (854x480 ARGB) : <isik>_taban.jpg + alt karartma + tabela direkleri
@@ -69,6 +69,36 @@ static const sc_pt_t SAHIL_MOTOR[101] = {
     {541,308}
 };
 
+static const sc_pt_t ORMAN_MOTOR[101] = {
+    {251,387},{251,386},{250,385},{250,384},{249,382},{249,381},{249,380},{249,378},{249,377},{249,375},
+    {250,373},{250,372},{251,370},{252,369},{254,367},{255,365},{257,364},{259,362},{261,361},{264,359},
+    {266,357},{269,356},{272,354},{276,353},{279,351},{283,349},{287,348},{291,346},{295,345},{299,343},
+    {304,342},{308,340},{313,339},{318,337},{323,336},{328,335},{333,333},{339,332},{344,330},{349,329},
+    {355,328},{360,326},{365,325},{370,324},{376,322},{381,321},{386,320},{391,319},{396,317},{401,316},
+    {406,315},{410,314},{415,313},{419,311},{423,310},{427,309},{431,308},{434,307},{437,306},{440,305},
+    {443,304},{446,303},{448,302},{450,301},{452,300},{454,299},{455,298},{456,297},{457,296},{457,296},
+    {458,295},{458,294},{458,293},{457,292},{456,291},{455,291},{454,290},{453,289},{451,289},{450,288},
+    {448,287},{445,286},{443,286},{441,285},{438,285},{435,284},{433,283},{430,283},{427,282},{424,282},
+    {421,281},{417,281},{414,280},{411,280},{408,279},{405,279},{402,279},{399,278},{396,278},{394,277},
+    {391,277}
+};
+
+typedef struct {
+    const char *sub;          /* /usr/share/tmos/<sub>/ */
+    int on_per_light;         /* 1: <isik>_on.png, 0: maske_on.png */
+    int has_su;
+    uint32_t post, edge, fill, fill_prs, fg;
+    const sc_pt_t *motor;
+} sc_def_t;
+
+#define SC_DEF_BASE 6
+#define SC_DEF_CNT  3
+static const sc_def_t SC_DEFS[SC_DEF_CNT] = {
+    { "kanyon", 0, 0, 0xFF8B8F90u, 0xFFFFFFFFu, 0xFF6B3A1Eu, 0xFF4E2A15u, 0xFFFFFFFFu, KANYON_MOTOR }, /* 6 */
+    { "sahil",  0, 1, 0xFF7D868Cu, 0xFFFFFFFFu, 0xFF0F55B0u, 0xFF0A3D82u, 0xFFFFFFFFu, SAHIL_MOTOR  }, /* 7 */
+    { "orman",  0, 0, 0xFF5D4A38u, 0xFF14181Au, 0xFFFFFFFFu, 0xFFD5DAD8u, 0xFF14181Au, ORMAN_MOTOR  }, /* 8 */
+};
+
 static const char * const SC_LIGHT_NAME[4] = { "sabah", "gunduz", "gunbatimi", "gece" };
 
 /* Onbellek tamponlari (yalniz sahne temasi secilince ayrilir) */
@@ -100,15 +130,14 @@ static void sc_asset_path(char *out, size_t cap, const char *sub, const char *fi
 static int scene_avail(int dash_idx)
 {
     char p1[160], p2[160];
-    const char *sub;
-    if (dash_idx == 6) sub = "kanyon";
-    else if (dash_idx == 7) sub = "sahil";
-    else return 0;
-    sc_asset_path(p1, sizeof p1, sub, "maske_on.png");
-    sc_asset_path(p2, sizeof p2, sub, "gece_taban.jpg");
+    const sc_def_t *d;
+    if (dash_idx < SC_DEF_BASE || dash_idx >= SC_DEF_BASE + SC_DEF_CNT) return 0;
+    d = &SC_DEFS[dash_idx - SC_DEF_BASE];
+    sc_asset_path(p1, sizeof p1, d->sub, d->on_per_light ? "gece_on.png" : "maske_on.png");
+    sc_asset_path(p2, sizeof p2, d->sub, "gece_taban.jpg");
     if (access(p1, R_OK) != 0 || access(p2, R_OK) != 0) return 0;
-    if (dash_idx == 7) {
-        sc_asset_path(p1, sizeof p1, sub, "maske_su.png");
+    if (d->has_su) {
+        sc_asset_path(p1, sizeof p1, d->sub, "maske_su.png");
         if (access(p1, R_OK) != 0) return 0;
     }
     return 1;
@@ -116,10 +145,12 @@ static int scene_avail(int dash_idx)
 
 static int sc_light_now(int clock_m)
 {
+    int ns = g_night_start, ne = g_night_end;
+    night_bounds(&ns, &ne);
     if (night_now()) return 3;             /* gece */
     if (g_theme_mode == 2) return 1;       /* Hep Gunduz */
-    if (((clock_m - g_night_end + 1440) % 1440) < 120) return 0;   /* sabah */
-    if (((g_night_start - clock_m + 1440) % 1440) < 120) return 2; /* gunbatimi */
+    if (((clock_m - ne + 1440) % 1440) < 120) return 0;   /* sabah */
+    if (((ns - clock_m + 1440) % 1440) < 120) return 2;   /* gunbatimi */
     return 1;                              /* gunduz */
 }
 
@@ -174,7 +205,7 @@ static int sc_load_mask(const char *sub, const char *file, uint8_t *dst)
     return 0;
 }
 
-static int sc_load_base(const char *sub, int light, uint32_t post_col)
+static int sc_load_base(const char *sub, int light, uint32_t post_col, int add_chrome)
 {
     char fn[32], p[160];
     int w = 0, h = 0, ch = 0, x, y;
@@ -199,21 +230,23 @@ static int sc_load_base(const char *sub, int light, uint32_t post_col)
     }
     stbi_image_free(raw);
 
-    /* 1) Alt karartma: (6,12,14), y=376->0, y=423->0.72, y=480->0.90 */
-    for (y = 376; y < CH; y++) {
-        int a;
-        if (y <= 423) a = (y - 376) * 184 / 47;
-        else a = 184 + (y - 423) * (230 - 184) / (CH - 423);
-        if (a > 255) a = 255;
-        uint32_t *dst = sc_base + (size_t)y * CW;
-        for (x = 0; x < CW; x++) dst[x] = mix(dst[x], 0xFF060C0Eu, a);
-    }
+    if (add_chrome) {
+        /* 1) Alt karartma: (6,12,14), y=376->0, y=423->0.72, y=480->0.90 */
+        for (y = 376; y < CH; y++) {
+            int a;
+            if (y <= 423) a = (y - 376) * 184 / 47;
+            else a = 184 + (y - 423) * (230 - 184) / (CH - 423);
+            if (a > 255) a = 255;
+            uint32_t *dst = sc_base + (size_t)y * CW;
+            for (x = 0; x < CW; x++) dst[x] = mix(dst[x], 0xFF060C0Eu, a);
+        }
 
-    /* 2) Tabela direkleri: x=674 ve x=785, y=378, 7x40 */
-    for (y = 378; y < 378 + 40 && y < CH; y++) {
-        uint32_t *dst = sc_base + (size_t)y * CW;
-        for (x = 674; x < 674 + 7; x++) dst[x] = post_col;
-        for (x = 785; x < 785 + 7; x++) dst[x] = post_col;
+        /* 2) Tabela direkleri: x=674 ve x=785, y=378, 7x40 */
+        for (y = 378; y < 378 + 40 && y < CH; y++) {
+            uint32_t *dst = sc_base + (size_t)y * CW;
+            for (x = 674; x < 674 + 7; x++) dst[x] = post_col;
+            for (x = 785; x < 785 + 7; x++) dst[x] = post_col;
+        }
     }
 
     L("SCENE load=%ld ms file=%s", now_ms() - t0, fn);
@@ -357,22 +390,30 @@ static int draw_menu_scene(int sahne)
     int x, y, i;
     char sdate[48];
 
-    int is_sahil = (sahne == 7);
-    const char *sub = is_sahil ? "sahil" : "kanyon";
-    uint32_t post_col = is_sahil ? 0xFF7D868Cu : 0xFF8B8F90u;
-    const sc_pt_t *mot_tab = is_sahil ? SAHIL_MOTOR : KANYON_MOTOR;
+    const sc_def_t *def;
+    int need_scene, need_light;
 
-    if ((sahne != 6 && sahne != 7) || !sc_alloc_bufs(is_sahil)) return -1;
+    if (sahne < SC_DEF_BASE || sahne >= SC_DEF_BASE + SC_DEF_CNT) return -1;
+    def = &SC_DEFS[sahne - SC_DEF_BASE];
+    if (!sc_alloc_bufs(def->has_su)) return -1;
 
-    if (sc_cur_scene != sahne) {
-        if (sc_load_mask(sub, "maske_on.png", sc_on) != 0) return -1;
-        if (is_sahil && sc_load_mask(sub, "maske_su.png", sc_su) != 0) return -1;
-        sc_load_motor();
-        sc_cur_scene = sahne;
+    need_scene = (sc_cur_scene != sahne);
+    need_light = need_scene || (sc_cur_light != light);
+    if (need_scene || need_light) {
+        sc_cur_scene = -1;
         sc_cur_light = -1;
-    }
-    if (sc_cur_light != light) {
-        if (sc_load_base(sub, light, post_col) != 0) return -1;
+        if (need_scene) {
+            if (!def->on_per_light && sc_load_mask(def->sub, "maske_on.png", sc_on) != 0) return -1;
+            if (def->has_su && sc_load_mask(def->sub, "maske_su.png", sc_su) != 0) return -1;
+            sc_load_motor();
+        }
+        if (def->on_per_light) {
+            char mfn[32];
+            snprintf(mfn, sizeof mfn, "%s_on.png", SC_LIGHT_NAME[light]);
+            if (sc_load_mask(def->sub, mfn, sc_on) != 0) return -1;
+        }
+        if (sc_load_base(def->sub, light, def->post, 1) != 0) return -1;
+        sc_cur_scene = sahne;
         sc_cur_light = light;
     }
     if (sc_cur_min != cm) {
@@ -406,8 +447,8 @@ static int draw_menu_scene(int sahne)
         }
     }
 
-    /* 3b) Yalniz Sahil: suya hareketsiz dalgali yansima */
-    if (is_sahil && sc_su) {
+    /* 3b) Yalniz has_su (Sahil): suya hareketsiz dalgali yansima */
+    if (def->has_su && sc_su) {
         for (y = 292; y <= 401; y++) {
             int v = y - 292;
             int sy_abs = 291 - (int)(1.45f * (float)v);
@@ -444,7 +485,7 @@ static int draw_menu_scene(int sahne)
             if (idx < 0) idx = 0;
             if (idx > 100) idx = 100;
         }
-        sc_draw_motor(mot_tab[idx].x, mot_tab[idx].y);
+        sc_draw_motor(def->motor[idx].x, def->motor[idx].y);
     }
 
     /* 5) Sol ust tarih + mevcut baglanti uyarilari + sag ust logo */
@@ -467,14 +508,14 @@ static int draw_menu_scene(int sahne)
         logo(CW - 24 - lw - 8 - UI_LOGO_W, 14);
     }
 
-    /* 6) Ride Play tabelasi (640, 304, 186, 74) — Kanyon #6b3a1e / Sahil #0f55b0 */
+    /* 6) Ride Play tabelasi (640, 304, 186, 74) — renkler SC_DEFS tablosundan */
     {
         int prs = (press == H_CP);
-        uint32_t fill = is_sahil ? (prs ? 0xFF0A3D82u : 0xFF0F55B0u) : (prs ? 0xFF4E2A15u : 0xFF6B3A1Eu);
-        rrect(640, 304, 186, 74, 11, 0xFFFFFFFFu, 0xFFFFFFFFu, 0, 0);
+        uint32_t fill = prs ? def->fill_prs : def->fill;
+        rrect(640, 304, 186, 74, 11, def->edge, def->edge, 0, 0);
         rrect(644, 308, 178, 66, 8, fill, fill, 0, 0);
-        sc_draw_triangle(662, 341, 18, 22, 0xFFFFFFFFu);
-        ftext(&F_B28, 688, 326, "Ride Play", 0xFFFFFFFFu);
+        sc_draw_triangle(662, 341, 18, 22, def->fg);
+        ftext(&F_B28, 688, 326, "Ride Play", def->fg);
         HR[H_CP][0] = 640; HR[H_CP][1] = 304; HR[H_CP][2] = 186; HR[H_CP][3] = 74;
     }
 

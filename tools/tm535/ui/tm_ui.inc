@@ -6,6 +6,7 @@
  * ========================================================================== */
 
 #include "tm_lang.h"
+#include "tm_solar.inc"
 #include <math.h>
 
 enum {
@@ -48,9 +49,9 @@ static const uint32_t THEME_SWATCH[TM_THEME_COLORS] = {
     0xFFFFD60Au, 0xFF3D8BFFu, 0xFF14D6B4u, 0xFFB6F23Cu, 0xFFC9D2DEu, 0xFFD98A55u
 };
 static const char * const MODE_NAMES[3] = { "Otomatik", "Hep Gece", "Hep G\xC3\xBCnd\xC3\xBCz" };
-#define M535_DASH_CNT 8
+#define M535_DASH_CNT 9
 static const char * const DASH_NAMES[M535_DASH_CNT] = {
-    "Ufuk", "Teknik \xC3\x87" "izim", "Hibrit", "Karbon", "Blok", "Old School", "Kanyon", "Sahil Yolu"
+    "Ufuk", "Teknik \xC3\x87" "izim", "Hibrit", "Karbon", "Blok", "Old School", "Kanyon", "Sahil Yolu", "\xC3\x87" "am Orman\xC4\xB1"
 };
 static const char * const DASH_DESC[M535_DASH_CNT]  = {
     "Alaca karanl\xC4\xB1k / Sabah da\xC4\x9F ufku & buzlu cam",
@@ -60,7 +61,8 @@ static const char * const DASH_DESC[M535_DASH_CNT]  = {
     "Y\xC3\xBCksek kontrastl\xC4\xB1 3D bento bloklar",
     "Klasik 3D t\xC3\xBCnel & perspektif kanatlar (Gece/G\xC3\xBCnd\xC3\xBCz)",
     "K\xC4\xB1z\xC4\xB1l kaya manzaras\xC4\xB1 & 4 \xC4\xB1\xC5\x9F\xC4\xB1k d\xC3\xB6ng\xC3\xBCs\xC3\xBC",
-    "Denizde yans\xC4\xB1yan saat & 4 \xC4\xB1\xC5\x9F\xC4\xB1k d\xC3\xB6ng\xC3\xBCs\xC3\xBC"
+    "Denizde yans\xC4\xB1yan saat & 4 \xC4\xB1\xC5\x9F\xC4\xB1k d\xC3\xB6ng\xC3\xBCs\xC3\xBC",
+    "A\xC4\x9F" "a\xC3\xA7lar\xC4\xB1n aras\xC4\xB1nda saat & 4 \xC4\xB1\xC5\x9F\xC4\xB1k d\xC3\xB6ng\xC3\xBCs\xC3\xBC"
 };
 static const int BREAK_MINS[6] = { 0, 30, 45, 60, 90, 120 };
 
@@ -72,6 +74,8 @@ static int g_bri          = 80;   /* 10..100 */
 static int g_night_start  = 20 * 60; /* dakika */
 static int g_night_end    = 7 * 60;
 static int g_night_bri    = 40;   /* 10..100 */
+static int g_night_solar  = 1;    /* 1: Saat dilimi / gunes hesabi, 0: sabit saat */
+static int g_tz_half      = TM_TZ_HALF_DEF; /* -24..+28 (UTC-12:00..+14:00, +6 = UTC+03:00) */
 static int g_float_btn    = 1;    /* CarPlay ustunde yuzen kisayol tusu */
 static int g_cockpit_mola = 1;    /* TM Kokpit: yalniz mola suresi centigi */
 static int g_notch_cx     = CW / 2; /* TM Kokpit centik X merkezi */
@@ -274,14 +278,33 @@ static void theme_build(int color, int night)
     T = t;
 }
 
+static void night_bounds(int *out_start, int *out_end)
+{
+    if (g_night_solar) {
+        time_t now = time(NULL);
+        struct tm *lt = localtime(&now);
+        if (lt && lt->tm_year >= 124) {
+            int sr = 420, ss = 1200;
+            tm_solar_calc(g_tz_half, lt->tm_yday, &sr, &ss);
+            *out_start = ss; /* gece baslangici = gun batimi */
+            *out_end   = sr; /* gece bitisi      = gun dogumu */
+            return;
+        }
+    }
+    *out_start = g_night_start;
+    *out_end   = g_night_end;
+}
+
 static int night_window_now(void)
 {
     time_t now = time(NULL);
     struct tm *lt = localtime(&now);
     int m = lt ? lt->tm_hour * 60 + lt->tm_min : 12 * 60;
-    if (g_night_start == g_night_end) return 0;
-    if (g_night_start > g_night_end) return (m >= g_night_start || m < g_night_end);
-    return (m >= g_night_start && m < g_night_end);
+    int ns = g_night_start, ne = g_night_end;
+    night_bounds(&ns, &ne);
+    if (ns == ne) return 0;
+    if (ns > ne) return (m >= ns || m < ne);
+    return (m >= ns && m < ne);
 }
 
 static int night_now(void)
@@ -300,6 +323,7 @@ static void cfg_defaults(void)
 {
     g_dash = 0; g_theme_color = 0; g_theme_mode = 0; g_bri = 80;
     g_night_start = 20 * 60; g_night_end = 7 * 60; g_night_bri = 40;
+    g_night_solar = 1; g_tz_half = TM_TZ_HALF_DEF;
     g_float_btn = 1; g_cockpit_mola = 1; g_focus_enabled = 1;
     g_tpms_enabled = 0; g_cockpit_tpms = 0; g_link_mode = 0;
     g_notch_cx = CW / 2; g_break_idx = 4; g_lang = 0; g_auto_cp = 1;
@@ -311,9 +335,9 @@ static void cfg_load(void)
     FILE *f = fopen("/mnt/UDISK/tm_cfg", "re");
     if (!f) f = fopen("/tmp/tm_cfg", "re");
     if (f) {
-        int d = 0, c = 0, m = 0, b = 80, ns = 1200, ne = 420, nb = 40, fb = 1, cm = 1, br = 3, lg2 = 0, ac = 1, nx = CW / 2, fe = 1, te = 0, ct = 0, lm = 0, fbx = FB_DEF_X, fby = FB_DEF_Y;
-        int n = fscanf(f, "TM535_V2 %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d",
-                       &d, &c, &m, &b, &ns, &ne, &nb, &fb, &cm, &br, &lg2, &ac, &nx, &fe, &te, &ct, &lm, &fbx, &fby);
+        int d = 0, c = 0, m = 0, b = 80, ns = 1200, ne = 420, nb = 40, fb = 1, cm = 1, br = 3, lg2 = 0, ac = 1, nx = CW / 2, fe = 1, te = 0, ct = 0, lm = 0, fbx = FB_DEF_X, fby = FB_DEF_Y, sol = 1, tzh = TM_TZ_HALF_DEF;
+        int n = fscanf(f, "TM535_V2 %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d",
+                       &d, &c, &m, &b, &ns, &ne, &nb, &fb, &cm, &br, &lg2, &ac, &nx, &fe, &te, &ct, &lm, &fbx, &fby, &sol, &tzh);
         if (n >= 13) {
             if (d >= 0 && d < M535_DASH_CNT) g_dash = d;
             if (c >= 0 && c < TM_THEME_COLORS) g_theme_color = c;
@@ -336,6 +360,8 @@ static void cfg_load(void)
                 if (fbx >= FB_R + 6 && fbx <= CW - FB_R - 6) g_fb_x = fbx;
                 if (fby >= 64 && fby <= CH - FB_R - 6) g_fb_y = fby;
             }
+            if (n >= 20) g_night_solar = sol ? 1 : 0;
+            if (n >= 21 && tzh >= TM_TZ_HALF_MIN && tzh <= TM_TZ_HALF_MAX) g_tz_half = tzh;
         }
         fclose(f);
     }
@@ -346,11 +372,11 @@ static void cfg_save(void)
     FILE *f = fopen("/mnt/UDISK/tm_cfg", "we");
     if (!f) f = fopen("/tmp/tm_cfg", "we");
     if (f) {
-        fprintf(f, "TM535_V2 %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\n",
+        fprintf(f, "TM535_V2 %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\n",
                 g_dash, g_theme_color, g_theme_mode, g_bri,
                 g_night_start, g_night_end, g_night_bri,
                 g_float_btn, g_cockpit_mola, g_break_idx, g_lang, g_auto_cp, g_notch_cx, g_focus_enabled,
-                g_tpms_enabled, g_cockpit_tpms, g_link_mode, g_fb_x, g_fb_y);
+                g_tpms_enabled, g_cockpit_tpms, g_link_mode, g_fb_x, g_fb_y, g_night_solar, g_tz_half);
         fflush(f);
         fsync(fileno(f));
         fclose(f);
@@ -1451,14 +1477,14 @@ static void draw_menu_oldschool(void)
 
 static int dash_avail_cnt(void)
 {
-    if (scene_avail(6) && scene_avail(7)) return 8;
-    if (scene_avail(6)) return 7;
-    return 6;
+    int n = 6;
+    while (n < M535_DASH_CNT && scene_avail(n)) n++;
+    return n;
 }
 
 static void draw_menu(void)
 {
-    if (g_dash == 6 || g_dash == 7) {
+    if (g_dash >= 6) {
         if (scene_avail(g_dash) && draw_menu_scene(g_dash) == 0) {
             if (!g_in_preview) draw_toast();
             return;
@@ -1823,23 +1849,46 @@ static void draw_sub(void)
         rrect(646, 376, 184, 74, 18, T.accent, T.accent, T.accent, 2);
         ftext_c(&F_B24, 738, 401, TR("KAYDET"), T.on_accent);
     } else if (g_sub == SUB_NIGHT) {
+        int ns = g_night_start, ne = g_night_end;
+        night_bounds(&ns, &ne);
         draw_topbar(TR("GECE MODU"), 1);
-        snprintf(b, sizeof b, "%02d:%02d - %02d:%02d", g_night_start / 60, g_night_start % 60, g_night_end / 60, g_night_end % 60);
-        draw_sub_left(&IC_gece_36, TR("Gece Modu"), TR("Otomatik saat"), TR("aral\xC4\xB1\xC4\x9F\xC4\xB1 (10 dk ad\xC4\xB1m)"), b, 0);
-        /* Baslangic saati */
-        tm_card(304, 82, 526, 112, 18, T.surface, T.line, 3);
-        ftext(&F_B22, 326, 100, TR("Gece Ba\xC5\x9Flang\xC4\xB1\xC3\xA7"), T.mute);
-        snprintf(b, sizeof b, "%02d:%02d", g_night_start / 60, g_night_start % 60);
-        ftext(&F_S40, 326, 134, b, T.accent_text);
-        tm_card(614, 108, 88, 60, 14, T.surface2, T.line, 3); ftext_c(&F_B28, 658, 124, "<", T.fg);
-        tm_card(720, 108, 88, 60, 14, T.surface2, T.line, 3); ftext_c(&F_B28, 764, 124, ">", T.fg);
-        /* Bitis saati */
-        tm_card(304, 214, 526, 112, 18, T.surface, T.line, 3);
-        ftext(&F_B22, 326, 232, TR("Gece Biti\xC5\x9F"), T.mute);
-        snprintf(b, sizeof b, "%02d:%02d", g_night_end / 60, g_night_end % 60);
-        ftext(&F_S40, 326, 266, b, T.accent_text);
-        tm_card(614, 240, 88, 60, 14, T.surface2, T.line, 3); ftext_c(&F_B28, 658, 256, "<", T.fg);
-        tm_card(720, 240, 88, 60, 14, T.surface2, T.line, 3); ftext_c(&F_B28, 764, 256, ">", T.fg);
+        snprintf(b, sizeof b, "%02d:%02d - %02d:%02d", ns / 60, ns % 60, ne / 60, ne % 60);
+        draw_sub_left(&IC_gece_36, TR("Gece Modu"),
+                      g_night_solar ? TR("\xC3\x9Clkeye g\xC3\xB6re") : TR("Otomatik saat"),
+                      g_night_solar ? TR("g\xC3\xBCn do\xC4\x9Fumu / bat\xC4\xB1m\xC4\xB1") : TR("aral\xC4\xB1\xC4\x9F\xC4\xB1 (10 dk ad\xC4\xB1m)"),
+                      b, 0);
+        /* Ust satir: Gunes (Ulke) / Sabit Saat secimi */
+        draw_opt_card(304, 82, 254, 102, TR("G\xC3\xBCne\xC5\x9F (\xC3\x9Clke)"), TR("Otomatik do\xC4\x9Fu\xC5\x9F/bat\xC4\xB1\xC5\x9F"), g_night_solar == 1);
+        draw_opt_card(576, 82, 254, 102, TR("Sabit Saat"), TR("Manuel aral\xC4\xB1k"), g_night_solar == 0);
+        if (g_night_solar) {
+            /* Saat dilimi secici (30 dk adim: UTC-12:00 .. UTC+14:00) + dogus/batis */
+            char tzb[20];
+            tm_tz_fmt(g_tz_half, tzb, sizeof tzb);
+            tm_card(304, 200, 526, 128, 18, T.surface, T.accent, 3);
+            ftext(&F_B18, 326, 214, TR("Saat Dilimi (30 dk)"), T.mute);
+            ftext(&F_B28, 326, 244, tzb, T.fg);
+            snprintf(b, sizeof b, "%s %02d:%02d   \xC2\xB7   %s %02d:%02d",
+                     TR("Do\xC4\x9Fu\xC5\x9F"), ne / 60, ne % 60,
+                     TR("Bat\xC4\xB1\xC5\x9F"), ns / 60, ns % 60);
+            ftext(&F_B18, 326, 286, b, T.accent_text);
+            tm_card(614, 224, 88, 72, 14, T.surface2, T.line, 3); ftext_c(&F_B28, 658, 245, "<", T.fg);
+            tm_card(720, 224, 88, 72, 14, T.surface2, T.line, 3); ftext_c(&F_B28, 764, 245, ">", T.fg);
+        } else {
+            /* Baslangic / Bitis (10 dk adim) */
+            tm_card(304, 200, 526, 60, 14, T.surface, T.line, 2);
+            ftext(&F_B18, 324, 220, TR("Gece Ba\xC5\x9Flang\xC4\xB1\xC3\xA7"), T.mute);
+            snprintf(b, sizeof b, "%02d:%02d", g_night_start / 60, g_night_start % 60);
+            ftext(&F_B24, 514, 217, b, T.accent_text);
+            tm_card(614, 206, 88, 48, 12, T.surface2, T.line, 2); ftext_c(&F_B24, 658, 217, "<", T.fg);
+            tm_card(720, 206, 88, 48, 12, T.surface2, T.line, 2); ftext_c(&F_B24, 764, 217, ">", T.fg);
+
+            tm_card(304, 268, 526, 60, 14, T.surface, T.line, 2);
+            ftext(&F_B18, 324, 288, TR("Gece Biti\xC5\x9F"), T.mute);
+            snprintf(b, sizeof b, "%02d:%02d", g_night_end / 60, g_night_end % 60);
+            ftext(&F_B24, 514, 285, b, T.accent_text);
+            tm_card(614, 274, 88, 48, 12, T.surface2, T.line, 2); ftext_c(&F_B24, 658, 285, "<", T.fg);
+            tm_card(720, 274, 88, 48, 12, T.surface2, T.line, 2); ftext_c(&F_B24, 764, 285, ">", T.fg);
+        }
         /* Gece parlakligi */
         tm_card(304, 346, 526, 112, 18, T.surface, T.line, 3);
         ftext(&F_B22, 326, 364, TR("Gece Parlakl\xC4\xB1\xC4\x9F\xC4\xB1"), T.mute);
@@ -2389,10 +2438,14 @@ static void handle_touch(int st, int rx, int ry)
                     show_toast(TR("Tema kaydedildi"));
                 }
             } else if (g_sub == SUB_NIGHT) {
-                if (inrect(x, y, 614, 108, 88, 60)) { g_night_start = (g_night_start + 1440 - 10) % 1440; apply_theme(1); cfg_save(); }
-                else if (inrect(x, y, 720, 108, 88, 60)) { g_night_start = (g_night_start + 10) % 1440; apply_theme(1); cfg_save(); }
-                else if (inrect(x, y, 614, 240, 88, 60)) { g_night_end = (g_night_end + 1440 - 10) % 1440; apply_theme(1); cfg_save(); }
-                else if (inrect(x, y, 720, 240, 88, 60)) { g_night_end = (g_night_end + 10) % 1440; apply_theme(1); cfg_save(); }
+                if (inrect(x, y, 304, 82, 254, 102)) { g_night_solar = 1; apply_theme(1); cfg_save(); }
+                else if (inrect(x, y, 576, 82, 254, 102)) { g_night_solar = 0; apply_theme(1); cfg_save(); }
+                else if (g_night_solar && inrect(x, y, 614, 224, 88, 72)) { if (g_tz_half > TM_TZ_HALF_MIN) g_tz_half--; apply_theme(1); cfg_save(); }
+                else if (g_night_solar && inrect(x, y, 720, 224, 88, 72)) { if (g_tz_half < TM_TZ_HALF_MAX) g_tz_half++; apply_theme(1); cfg_save(); }
+                else if (!g_night_solar && inrect(x, y, 614, 206, 88, 48)) { g_night_start = (g_night_start + 1440 - 10) % 1440; apply_theme(1); cfg_save(); }
+                else if (!g_night_solar && inrect(x, y, 720, 206, 88, 48)) { g_night_start = (g_night_start + 10) % 1440; apply_theme(1); cfg_save(); }
+                else if (!g_night_solar && inrect(x, y, 614, 274, 88, 48)) { g_night_end = (g_night_end + 1440 - 10) % 1440; apply_theme(1); cfg_save(); }
+                else if (!g_night_solar && inrect(x, y, 720, 274, 88, 48)) { g_night_end = (g_night_end + 10) % 1440; apply_theme(1); cfg_save(); }
                 else if (inrect(x, y, 614, 372, 88, 60)) { if (g_night_bri > 10) g_night_bri -= 10; apply_theme(1); cfg_save(); }
                 else if (inrect(x, y, 720, 372, 88, 60)) { if (g_night_bri < 100) g_night_bri += 10; apply_theme(1); cfg_save(); }
             } else if (g_sub == SUB_SHORTCUT) {
