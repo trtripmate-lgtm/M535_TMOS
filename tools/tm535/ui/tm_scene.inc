@@ -270,11 +270,11 @@ static void sc_build_digits(int hh, int mm)
     snprintf(smm, sizeof smm, "%02d", mm);
     memset(sc_dig, 0, (size_t)CW * SC_DIG_H);
 
-    wh = ftext_w(&F_S274, shh);
-    sc_blit_glyph_a8(&F_S274, 402 - wh, 292, shh);
-    sc_blit_glyph_a8(&F_S274, 452, 292, smm);
-    sc_disc_a8(427, 168, 13);
-    sc_disc_a8(427, 232, 13);
+    wh = ftext_w(&F_S220, shh);
+    sc_blit_glyph_a8(&F_S220, 404 - wh, 292, shh);
+    sc_blit_glyph_a8(&F_S220, 450, 292, smm);
+    sc_disc_a8(427, 186, 11);
+    sc_disc_a8(427, 240, 11);
 
     /* ~12 px sigma icin 3 gecisli kutu bulanikligi (yaricap=7 -> sigma ~7.3*sqrt(3)=12.6) */
     sc_box_blur_pass(sc_dig, sc_shd, 7);
