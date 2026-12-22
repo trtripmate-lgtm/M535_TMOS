@@ -111,8 +111,8 @@ static const sc_def_t SC_DEFS[SC_DEF_CNT] = {
     { "kanyon", 0, 0, 0xFF8B8F90u, 0xFFFFFFFFu, 0xFF6B3A1Eu, 0xFF4E2A15u, 0xFFFFFFFFu, KANYON_MOTOR }, /* 6 */
     { "sahil",  0, 1, 0xFF7D868Cu, 0xFFFFFFFFu, 0xFF0F55B0u, 0xFF0A3D82u, 0xFFFFFFFFu, SAHIL_MOTOR  }, /* 7 */
     { "orman",  0, 0, 0xFF5D4A38u, 0xFF14181Au, 0xFFFFFFFFu, 0xFFD5DAD8u, 0xFF14181Au, ORMAN_MOTOR  }, /* 8 */
-    { "otoyol", 1, 0, 0xFF8B9296u, 0xFFFFFFFFu, 0xFF0A7A3Du, 0xFF07592Cu, 0xFFFFFFFFu, OTOYOL_MOTOR }, /* 9 */
-    { "uydu",   1, 0, 0,           0,           0,           0,           0,           NULL         }, /* 10 */
+    { "otoyol", 0, 0, 0xFF8B9296u, 0xFFFFFFFFu, 0xFF0A7A3Du, 0xFF07592Cu, 0xFFFFFFFFu, OTOYOL_MOTOR }, /* 9 */
+    { "uydu",   0, 0, 0,           0,           0,           0,           0,           NULL         }, /* 10 */
 };
 
 static const char * const SC_LIGHT_NAME[4] = { "sabah", "gunduz", "gunbatimi", "gece" };
@@ -228,7 +228,7 @@ static int sc_load_base(const char *sub, int light, uint32_t post_col, int add_c
     uint8_t *raw;
     long t0 = now_ms();
 
-    snprintf(fn, sizeof fn, "%s_taban.jpg", SC_LIGHT_NAME[light]);
+    snprintf(fn, sizeof fn, "%s_taban.jpg", (light == 3) ? "gece" : "gunduz");
     sc_asset_path(p, sizeof p, sub, fn);
     raw = stbi_load(p, &w, &h, &ch, 3);
     if (!raw || w != CW || h != CH) {
@@ -245,6 +245,20 @@ static int sc_load_base(const char *sub, int light, uint32_t post_col, int add_c
         }
     }
     stbi_image_free(raw);
+
+    /* Sabah (0) / Gun batimi (2) icin hafif turuncu-amber filtre (0 bayt flash/ek RAM!) */
+    if (light == 0 || light == 2) {
+        uint32_t top_col = (light == 0) ? 0xFFFF9840u : 0xFFFF6620u;
+        uint32_t bot_col = (light == 0) ? 0xFFD97228u : 0xFFA63E14u;
+        int top_a = (light == 0) ? 62 : 78;
+        int bot_a = (light == 0) ? 28 : 48;
+        for (y = 0; y < CH; y++) {
+            int a = top_a + (bot_a - top_a) * y / (CH - 1);
+            uint32_t tc = mix(top_col, bot_col, y * 255 / (CH - 1));
+            uint32_t *dst = sc_base + (size_t)y * CW;
+            for (x = 0; x < CW; x++) dst[x] = mix(dst[x], tc, a);
+        }
+    }
 
     if (add_chrome) {
         /* 1) Alt karartma: (6,12,14), y=376->0, y=423->0.72, y=480->0.90 */
@@ -355,6 +369,149 @@ static void sc_build_digits(int hh, int mm)
     sc_box_blur_pass(sc_shd, sc_shd, 7);
 }
 
+static void sc_draw_celestial(int light, int cm)
+{
+    int ns = g_night_start, ne = g_night_end;
+    int cm15, dur, el, cx, cy, x, y, x0, x1, y0, y1;
+    int halo_r, disk_r, is_half = 0;
+    float t, arc;
+
+    night_bounds(&ns, &ne);
+    cm15 = (cm / 15) * 15; /* 15 dk adimlarla konum degisir */
+
+    if (light == 0) {
+        /* Sabah: solda ufuktan yari dogan turuncu gunes */
+        el = (cm15 - ne + 1440) % 1440;
+        t = (float)el / 120.0f;
+        if (t < 0.0f) t = 0.0f;
+        if (t > 1.0f) t = 1.0f;
+        cx = 120 + (int)(t * 70.0f + 0.5f);
+        cy = 152 - (int)(t * 28.0f + 0.5f);
+        halo_r = 92;
+        disk_r = 28;
+        is_half = 1;
+    } else if (light == 2) {
+        /* Gun batimi: sagda ufuktan yari batan koyu turuncu gunes */
+        el = 120 - ((ns - cm15 + 1440) % 1440);
+        t = (float)el / 120.0f;
+        if (t < 0.0f) t = 0.0f;
+        if (t > 1.0f) t = 1.0f;
+        cx = 664 + (int)(t * 70.0f + 0.5f);
+        cy = 124 + (int)(t * 28.0f + 0.5f);
+        halo_r = 96;
+        disk_r = 30;
+        is_half = 1;
+    } else if (light == 1) {
+        /* Gunduz: ust gokyuzu yayinda parlak gunes */
+        dur = (ns - ne + 1440) % 1440;
+        el  = (cm15 - ne + 1440) % 1440;
+        if (dur <= 0) dur = 720;
+        t = (float)el / (float)dur;
+        if (t < 0.0f) t = 0.0f;
+        if (t > 1.0f) t = 1.0f;
+        arc = sinf(t * 3.14159265f);
+        cx = 185 + (int)(t * 484.0f + 0.5f);
+        cy = 128 - (int)(arc * 82.0f + 0.5f);
+        halo_r = 72;
+        disk_r = 22;
+    } else {
+        /* Gece: gokyuzu yayinda soluk ay */
+        dur = (ne - ns + 1440) % 1440;
+        el  = (cm15 - ns + 1440) % 1440;
+        if (dur <= 0) dur = 720;
+        t = (float)el / (float)dur;
+        if (t < 0.0f) t = 0.0f;
+        if (t > 1.0f) t = 1.0f;
+        arc = sinf(t * 3.14159265f);
+        cx = 110 + (int)(t * 634.0f + 0.5f);
+        cy = 148 - (int)(arc * 102.0f + 0.5f);
+        halo_r = 64;
+        disk_r = 19;
+    }
+
+    x0 = cx - halo_r; if (x0 < 0) x0 = 0;
+    x1 = cx + halo_r; if (x1 >= CW) x1 = CW - 1;
+    y0 = cy - halo_r; if (y0 < 0) y0 = 0;
+    y1 = cy + halo_r; if (y1 >= CH) y1 = CH - 1;
+
+    for (y = y0; y <= y1; y++) {
+        uint32_t *dst = cv + (size_t)y * CW;
+        const uint8_t *om = sc_on + (size_t)y * CW;
+        float dy = (float)(y - cy);
+        /* Yarim gunes efekti: ufuk cizgisinin altinda yumusak kesme */
+        int hvis = 255;
+        if (is_half) {
+            if (y > 158) continue;
+            if (y > 142) hvis = (158 - y) * 255 / 16;
+        }
+        for (x = x0; x <= x1; x++) {
+            int vis = ((255 - om[x]) * hvis) / 255;
+            float dx, d, k;
+            if (!vis) continue;
+            dx = (float)(x - cx);
+            d = sqrtf(dx * dx + dy * dy);
+            if (d > (float)halo_r) continue;
+
+            if (light == 0 || light == 2) {
+                /* Turuncu sabah / gun batimi halesi + yarim gunes diski */
+                uint32_t hcol = (light == 0) ? 0xFFFF983Cu : 0xFFFF6820u;
+                uint32_t c_in = (light == 0) ? 0xFFFFE290u : 0xFFFFC45Cu;
+                uint32_t c_out = (light == 0) ? 0xFFFF7A18u : 0xFFF04E0Cu;
+                int ha_max = (light == 0) ? 95 : 112;
+                k = 1.0f - d / (float)halo_r;
+                int ha = (int)(k * k * (float)ha_max * (float)vis / 255.0f);
+                if (ha > 0) dst[x] = mix(dst[x], hcol, ha);
+                if (d < (float)disk_r + 1.5f) {
+                    float edge = ((float)disk_r + 1.0f - d) * 0.65f;
+                    if (edge > 1.0f) edge = 1.0f;
+                    if (edge > 0.0f) {
+                        int rt = (int)(d * 255.0f / (float)disk_r);
+                        uint32_t col = mix(c_in, c_out, rt > 255 ? 255 : rt);
+                        int da = (int)(edge * (float)vis);
+                        if (da > 0) dst[x] = mix(dst[x], col, da);
+                    }
+                }
+            } else if (light == 1) {
+                /* Gunes halesi + sicak cekirdek */
+                k = 1.0f - d / (float)halo_r;
+                int ha = (int)(k * k * 72.0f * (float)vis / 255.0f);
+                if (ha > 0) dst[x] = mix(dst[x], 0xFFFFF1C4u, ha);
+                if (d < (float)disk_r + 1.5f) {
+                    float edge = ((float)disk_r + 1.0f - d) * 0.65f;
+                    if (edge > 1.0f) edge = 1.0f;
+                    if (edge > 0.0f) {
+                        int rt = (int)(d * 255.0f / (float)disk_r);
+                        uint32_t col = mix(0xFFFFFBE8u, 0xFFFFDF78u, rt > 255 ? 255 : rt);
+                        int da = (int)(edge * (float)vis);
+                        if (da > 0) dst[x] = mix(dst[x], col, da);
+                    }
+                }
+            } else {
+                /* Ay halesi + soluk disk + 3 hafif krater */
+                k = 1.0f - d / (float)halo_r;
+                int ha = (int)(k * k * 52.0f * (float)vis / 255.0f);
+                if (ha > 0) dst[x] = mix(dst[x], 0xFFA8C4F0u, ha);
+                if (d < (float)disk_r + 1.5f) {
+                    float edge = ((float)disk_r + 1.0f - d) * 0.65f;
+                    if (edge > 1.0f) edge = 1.0f;
+                    if (edge > 0.0f) {
+                        int rt = (int)(d * 255.0f / (float)disk_r);
+                        uint32_t col = mix(0xFFEEF3FFu, 0xFFC5D4EEu, rt > 255 ? 255 : rt);
+                        float c1 = (dx + 6.0f) * (dx + 6.0f) + (dy + 4.0f) * (dy + 4.0f);
+                        float c2 = (dx - 5.0f) * (dx - 5.0f) + (dy - 6.0f) * (dy - 6.0f);
+                        float c3 = (dx + 2.0f) * (dx + 2.0f) + (dy - 9.0f) * (dy - 9.0f);
+                        if (c1 < 25.0f) col = mix(col, 0xFF9FB2D2u, 70);
+                        else if (c2 < 16.0f) col = mix(col, 0xFF9FB2D2u, 55);
+                        else if (c3 < 9.0f) col = mix(col, 0xFF9FB2D2u, 50);
+                        int da = (int)(edge * (float)vis);
+                        if (da > 0) dst[x] = mix(dst[x], col, da);
+                    }
+                }
+            }
+        }
+    }
+}
+
 static void sc_draw_motor(int x_anchor, int y_anchor)
 {
     int x, y;
@@ -441,6 +598,9 @@ static int draw_menu_scene(int sahne)
 
     /* 1) Zemin -> cv */
     memcpy(cv, sc_base, (size_t)CW * CH * 4);
+
+    /* 1b) Hareketli Gunes / Ay (15 dk adim, maske_on ve saat arkasinda) */
+    sc_draw_celestial(light, cm);
 
     /* 2-3) Golge + Rakam (maske_on arkasinda) */
     for (y = 0; y < SC_DIG_H; y++) {
@@ -743,11 +903,9 @@ static int draw_menu_uydu(void)
 
     if (!sc_alloc_bufs(0)) return -1;
     if (sc_cur_scene != 10 || sc_cur_light != light) {
-        char mfn[32];
         sc_cur_scene = -1;
         sc_cur_light = -1;
-        snprintf(mfn, sizeof mfn, "%s_on.png", SC_LIGHT_NAME[light]);
-        if (sc_load_mask("uydu", mfn, sc_on) != 0) return -1;
+        if (sc_load_mask("uydu", "maske_on.png", sc_on) != 0) return -1;
         if (sc_load_base("uydu", light, 0, 0) != 0) return -1; /* alt karartma & direk YOK */
         sc_cur_scene = 10;
         sc_cur_light = light;

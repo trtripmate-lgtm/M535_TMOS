@@ -16,15 +16,6 @@
 #define TM_TZ_HALF_MAX (28)  /* UTC+14:00 */
 #define TM_TZ_HALF_DEF (6)   /* UTC+03:00 (Turkiye) */
 
-static void tm_tz_fmt(int tz_half, char *out, size_t cap)
-{
-    int neg = (tz_half < 0);
-    int ah = neg ? -tz_half : tz_half;
-    int hh = ah / 2;
-    int mm = (ah & 1) ? 30 : 0;
-    snprintf(out, cap, "UTC%c%02d:%02d", neg ? '-' : '+', hh, mm);
-}
-
 /* NOAA yaklasik gun dogumu / gun batimi hesabi (sivil alacakaranlik 96°, yerel dakika 0..1439) */
 static void tm_solar_calc(int tz_half, int yday, int ofs_min, int *out_sr, int *out_ss)
 {
