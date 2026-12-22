@@ -221,6 +221,230 @@ static int sc_load_mask(const char *sub, const char *file, uint8_t *dst)
     return 0;
 }
 
+/* Gokyuzu alt siniri: sutun = x / 2, deger = gokyuzunun bittigi satir */
+static const uint8_t SC_SKY[4][427] = {
+    { /* kanyon (6) */
+        52,52,52,49,32,32,27,25,25,25,25,25,25,25,26,26,26,29,29,29,
+        29,36,38,40,40,44,45,46,51,51,52,52,53,53,54,54,54,54,54,54,
+        54,54,54,54,54,54,54,54,54,54,54,54,54,54,54,54,54,54,53,53,
+        53,53,53,53,53,53,53,53,53,52,52,52,52,51,51,51,50,50,50,50,
+        50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,50,51,52,
+        52,52,52,52,52,56,58,64,70,70,70,70,70,70,70,70,70,70,70,70,
+        71,71,71,71,71,71,72,72,75,76,81,86,87,87,92,93,97,97,98,98,
+        98,98,98,97,97,96,96,96,96,96,96,96,96,97,97,97,98,99,99,100,
+        100,101,104,104,105,105,110,111,112,112,113,113,113,113,113,113,112,112,112,111,
+        110,109,109,108,108,108,108,108,108,108,108,108,112,113,119,120,120,121,128,128,
+        128,128,128,128,128,128,128,128,128,128,129,130,131,146,146,146,146,146,146,146,
+        146,146,146,146,146,146,146,146,146,146,147,147,147,147,147,147,146,146,146,146,
+        146,146,146,145,145,143,141,140,140,140,140,139,139,138,137,137,136,136,136,136,
+        135,135,135,135,135,135,136,136,136,136,136,136,137,137,137,137,137,137,137,137,
+        137,137,137,128,112,108,108,107,107,107,107,107,110,110,110,110,110,110,109,109,
+        109,109,90,88,74,74,74,74,78,78,78,78,80,80,80,80,80,78,77,77,
+        77,77,76,76,73,72,72,72,72,70,70,68,68,67,66,66,66,66,65,65,
+        65,64,64,64,64,64,64,64,65,65,65,65,65,65,66,67,67,68,69,70,
+        71,72,73,76,80,81,81,81,82,83,83,83,83,83,83,83,83,82,81,81,
+        80,77,77,76,75,75,75,75,76,76,78,80,96,97,98,98,98,98,98,97,
+        97,97,97,97,98,98,98,99,109,110,111,111,111,111,111,110,109,108,108,107,
+        107,107,107,107,107,105,105
+    },
+    { /* sahil (7) */
+        251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,
+        251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,
+        251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,
+        251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,
+        251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,
+        251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,
+        251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,
+        251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,
+        251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,
+        251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,
+        251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,251,249,248,244,244,
+        239,237,232,230,221,219,217,213,208,207,200,200,200,200,200,192,192,176,168,165,
+        160,160,158,154,151,146,146,146,146,149,150,151,154,157,160,164,164,165,166,166,
+        168,168,169,170,170,172,173,177,178,179,180,181,183,183,183,183,182,180,176,176,
+        173,171,170,168,166,160,160,157,157,156,156,153,153,152,151,148,145,145,144,144,
+        144,144,144,144,141,141,139,136,136,136,136,136,136,136,128,128,124,123,123,119,
+        118,116,113,112,103,101,96,93,91,91,91,91,94,96,96,107,113,114,116,118,
+        118,118,118,118,117,116,113,112,110,105,100,100,95,92,88,88,88,88,88,90,
+        90,90,90,92,93,94,97,99,100,100,103,106,107,107,107,107,104,102,100,100,
+        99,97,97,97,84,84,82,82,82,69,67,64,58,57,50,47,45,45,44,42,
+        30,29,29,28,27,26,25,25,25,25,25,22,22,22,20,20,18,18,18,18,
+        20,20,20,21,21,21,22
+    },
+    { /* orman (8) */
+        20,20,24,24,24,25,26,26,27,32,32,32,32,32,36,36,36,37,43,44,
+        44,44,44,48,48,48,48,48,48,48,52,52,56,58,59,59,60,63,63,63,
+        63,64,64,64,59,59,59,58,58,58,58,58,58,58,58,58,58,57,57,57,
+        56,56,56,56,56,56,54,53,48,48,48,42,42,42,41,40,41,40,40,41,
+        41,41,41,48,48,48,48,48,48,48,54,56,56,56,56,56,56,58,56,56,
+        58,58,59,60,60,60,60,60,58,58,58,58,58,56,58,58,64,64,64,64,
+        64,64,68,68,68,68,68,68,68,68,68,68,68,68,70,70,70,70,70,70,
+        70,72,72,74,74,75,76,77,80,80,80,80,80,80,80,80,80,80,80,80,
+        80,80,80,80,80,84,84,84,86,87,88,90,92,96,96,96,96,96,102,102,
+        104,104,107,108,108,112,112,112,117,117,118,119,122,122,122,123,124,124,124,124,
+        124,124,124,124,124,124,124,125,125,126,126,126,126,126,126,126,126,126,124,123,
+        122,121,120,120,120,120,122,127,128,133,134,136,138,139,140,140,141,142,142,142,
+        144,144,144,144,144,144,144,144,144,144,144,144,144,144,144,145,148,149,149,149,
+        149,149,149,149,145,145,145,145,145,145,145,144,142,142,142,141,141,141,138,138,
+        138,138,141,142,142,142,142,142,144,144,144,144,144,142,141,140,138,138,138,138,
+        138,138,138,138,138,138,138,138,138,140,141,141,141,141,141,141,144,144,144,145,
+        145,149,151,151,152,156,156,158,158,158,158,158,158,158,159,160,160,160,160,160,
+        160,160,159,159,159,158,158,158,156,156,153,153,153,154,153,153,153,152,152,152,
+        152,152,152,152,152,152,152,152,152,152,150,150,149,149,148,148,147,147,147,146,
+        145,145,144,144,142,142,144,144,144,144,144,144,145,145,144,144,144,142,140,138,
+        138,136,136,136,136,136,133,132,128,128,128,128,132,134,134,134,134,132,132,128,
+        128,128,128,128,128,128,128
+    },
+    { /* otoyol (9) */
+        164,164,168,168,169,169,169,169,168,168,168,168,168,168,169,169,169,169,169,169,
+        171,171,171,171,170,168,164,164,164,161,161,161,161,160,159,159,158,157,156,155,
+        153,152,152,151,149,148,147,144,142,139,138,136,136,136,136,136,136,136,136,136,
+        136,136,135,135,135,133,130,129,128,127,125,124,121,120,114,114,114,113,113,113,
+        110,110,109,109,109,109,110,113,117,118,119,120,121,122,123,123,125,127,128,128,
+        129,129,129,129,129,129,129,131,132,136,136,137,137,137,139,140,141,142,143,143,
+        144,145,145,145,145,145,145,145,146,146,146,146,147,147,147,147,147,147,146,146,
+        145,144,143,141,139,136,134,133,131,131,131,131,131,131,131,128,126,126,126,126,
+        128,128,128,134,136,137,139,141,144,144,147,150,156,157,157,157,157,157,157,157,
+        160,160,162,162,164,164,164,164,172,172,173,173,174,176,176,176,176,176,176,176,
+        176,176,176,176,176,179,181,184,186,189,191,194,196,199,201,204,206,206,206,206,
+        206,206,206,207,207,207,207,207,207,207,207,207,207,207,207,207,207,208,208,208,
+        208,208,208,208,208,208,208,208,208,208,208,209,209,209,209,209,209,209,209,209,
+        209,209,209,209,209,210,210,210,210,210,210,210,210,209,208,206,205,204,203,202,
+        201,199,198,197,197,193,193,193,191,190,189,183,179,177,177,177,176,176,176,161,
+        160,160,158,156,156,156,155,153,153,143,139,138,137,136,136,130,129,128,128,128,
+        126,124,124,123,122,122,122,122,134,138,144,144,147,147,152,154,158,160,160,161,
+        161,161,161,161,160,160,160,160,160,160,160,160,160,160,158,156,156,156,156,156,
+        156,159,160,160,160,164,166,166,168,168,169,172,172,176,176,176,176,176,176,181,
+        188,189,189,192,192,192,197,199,200,201,202,204,204,205,206,208,209,209,211,211,
+        213,214,215,217,218,219,220,221,222,222,222,222,222,222,222,222,222,225,225,226,
+        226,226,225,226,226,225,225
+    }
+};
+static const int16_t SC_DUSK_X[4] = { 700, 700, 690, 640 };   /* gunesin battigi x */
+#define SC_DAWN_X 120                                          /* gunesin dogdugu x */
+
+static int sc_sky_i = -1;      /* 0..3 = sahne - SC_DEF_BASE, uydu = -1 */
+
+/* Sabah (0) / gun batimi (2) rengi: gokyuzu yeniden boyanir, yer isiga gore carpilir */
+static void sc_tint_sky(int light)
+{
+    const uint8_t *sky;
+    uint32_t top = light ? 0xFF3E3F7Eu : 0xFF4A6A9Eu;
+    uint32_t bot = light ? 0xFFF0805Cu : 0xFFF6B98Au;
+    int sa = light ? 215 : 190;
+    int gr = light ? 238 : 245, gg = light ? 160 : 205, gb = light ? 140 : 180;
+    int x, y, hz = 1;
+
+    if (sc_sky_i < 0) return;
+    sky = SC_SKY[sc_sky_i];
+    for (x = 0; x < 427; x++) if (sky[x] > hz) hz = sky[x];
+    for (y = 0; y < CH; y++) {
+        uint32_t *dst = sc_base + (size_t)y * CW;
+        int k = y * 255 / hz;
+        uint32_t sc = mix(top, bot, k > 255 ? 255 : k);
+        for (x = 0; x < CW; x++) {
+            uint32_t p = dst[x];
+            if (y < sky[x >> 1]) dst[x] = mix(p, sc, sa);
+            else dst[x] = 0xFF000000u
+                        | ((((p >> 16) & 255) * (uint32_t)gr / 255) << 16)
+                        | ((((p >> 8) & 255) * (uint32_t)gg / 255) << 8)
+                        | ((p & 255) * (uint32_t)gb / 255);
+        }
+    }
+}
+
+/* Gunduz yayi: el = gun dogumundan beri gecen dakika */
+static void sc_day_pos(int el, int dur, int *cx, int *cy)
+{
+    float t = (float)el / (float)dur;
+    if (t < 0.0f) t = 0.0f;
+    if (t > 1.0f) t = 1.0f;
+    *cx = 185 + (int)(t * 484.0f + 0.5f);
+    *cy = 128 - (int)(sinf(t * 3.14159265f) * 82.0f + 0.5f);
+}
+
+/* Eski sc_draw_celestial()'in yerine */
+static void sc_draw_celestial(int light, int cm)
+{
+    /* sira: sabah, gunduz, gun batimi, gece */
+    static const uint32_t HCOL[4] = { 0xFFFFD79Au, 0xFFFFF1C4u, 0xFFFFB070u, 0xFFA8C4F0u };
+    static const uint32_t CIN[4]  = { 0xFFFFF4D0u, 0xFFFFFBE8u, 0xFFFFE7A8u, 0xFFEEF3FFu };
+    static const uint32_t COUT[4] = { 0xFFFFC460u, 0xFFFFDF78u, 0xFFFF9440u, 0xFFC5D4EEu };
+    static const int HR_[4] = { 110, 72, 120, 64 }, DR_[4] = { 26, 22, 26, 19 }, HA_[4] = { 125, 72, 140, 52 };
+    int ns = g_night_start, ne = g_night_end;
+    int cm15 = (cm / 15) * 15, dur, cx, cy, x, y, x0, x1, y0, y1;
+    int halo_r = HR_[light], disk_r = DR_[light];
+    const uint8_t *sky;
+
+    if (sc_sky_i < 0) return;
+    sky = SC_SKY[sc_sky_i];
+    night_bounds(&ns, &ne);
+    dur = (ns - ne + 1440) % 1440;
+    if (dur <= 0) dur = 720;
+
+    if (light == 0 || light == 2) {
+        /* Ufuk cizgisinden gunduz yayina (ya da tersi) duz gecis: 120 dk */
+        int sx = light ? SC_DUSK_X[sc_sky_i] : SC_DAWN_X, sy = sky[sx >> 1], ex, ey;
+        float t = (float)(light ? (ns - cm15 + 1440) % 1440 : (cm15 - ne + 1440) % 1440) / 120.0f;
+        if (t > 1.0f) t = (t > 6.0f) ? 0.0f : 1.0f;   /* 15 dk yuvarlama siniri asarsa ufukta kal */
+        sc_day_pos(light ? dur - 120 : 120, dur, &ex, &ey);
+        cx = sx + (int)((float)(ex - sx) * t);
+        cy = sy + (int)((float)(ey - sy) * t);
+    } else if (light == 1) {
+        int el = (cm15 - ne + 1440) % 1440;
+        if (el > dur) el = dur / 2;                       /* Hep gunduz, gece saatinde: tepede */
+        sc_day_pos(el, dur, &cx, &cy);
+    } else {
+        int nd = 1440 - dur, el = (cm15 - ns + 1440) % 1440;
+        float t;
+        if (el >= 1425) el = 0;                           /* 15 dk yuvarlama batimin gerisine dustu */
+        if (el > nd) el = nd / 2;                         /* Hep gece, gunduz saatinde: tepede */
+        t = (float)el / (float)nd;
+        cx = 110 + (int)(t * 634.0f + 0.5f);
+        cy = 148 - (int)(sinf(t * 3.14159265f) * 102.0f + 0.5f);
+    }
+
+    x0 = cx - halo_r; if (x0 < 0) x0 = 0;
+    x1 = cx + halo_r; if (x1 >= CW) x1 = CW - 1;
+    y0 = cy - halo_r; if (y0 < 0) y0 = 0;
+    y1 = cy + halo_r; if (y1 >= CH) y1 = CH - 1;
+
+    for (y = y0; y <= y1; y++) {
+        uint32_t *dst = cv + (size_t)y * CW;
+        const uint8_t *om = sc_on + (size_t)y * CW;
+        for (x = x0; x <= x1; x++) {
+            int e = sky[x >> 1], vis, a;
+            float dx, dy, d, k;
+            if (y > e) continue;                          /* dagin / denizin arkasi */
+            vis = 255 - om[x];
+            if (y >= e - 1) vis = vis * 120 / 255;
+            if (!vis) continue;
+            dx = (float)(x - cx); dy = (float)(y - cy);
+            d = sqrtf(dx * dx + dy * dy);
+            if (d > (float)halo_r) continue;
+            k = 1.0f - d / (float)halo_r;
+            a = (int)(k * k * (float)HA_[light] * (float)vis / 255.0f);
+            if (a > 0) dst[x] = mix(dst[x], HCOL[light], a);
+            k = ((float)disk_r + 1.0f - d) * 0.65f;
+            if (k > 1.0f) k = 1.0f;
+            if (k > 0.0f) {
+                int rt = (int)(d * 255.0f / (float)disk_r);
+                uint32_t col = mix(CIN[light], COUT[light], rt > 255 ? 255 : rt);
+                if (light == 3) {                         /* ay kraterleri (v1.2.8'deki) */
+                    float c1 = (dx + 6.0f) * (dx + 6.0f) + (dy + 4.0f) * (dy + 4.0f);
+                    float c2 = (dx - 5.0f) * (dx - 5.0f) + (dy - 6.0f) * (dy - 6.0f);
+                    float c3 = (dx + 2.0f) * (dx + 2.0f) + (dy - 9.0f) * (dy - 9.0f);
+                    if (c1 < 25.0f) col = mix(col, 0xFF9FB2D2u, 70);
+                    else if (c2 < 16.0f) col = mix(col, 0xFF9FB2D2u, 55);
+                    else if (c3 < 9.0f) col = mix(col, 0xFF9FB2D2u, 50);
+                }
+                a = (int)(k * (float)vis);
+                if (a > 0) dst[x] = mix(dst[x], col, a);
+            }
+        }
+    }
+}
+
 static int sc_load_base(const char *sub, int light, uint32_t post_col, int add_chrome)
 {
     char fn[32], p[160];
@@ -246,19 +470,7 @@ static int sc_load_base(const char *sub, int light, uint32_t post_col, int add_c
     }
     stbi_image_free(raw);
 
-    /* Sabah (0) / Gun batimi (2) icin hafif turuncu-amber filtre (0 bayt flash/ek RAM!) */
-    if (light == 0 || light == 2) {
-        uint32_t top_col = (light == 0) ? 0xFFFF9840u : 0xFFFF6620u;
-        uint32_t bot_col = (light == 0) ? 0xFFD97228u : 0xFFA63E14u;
-        int top_a = (light == 0) ? 62 : 78;
-        int bot_a = (light == 0) ? 28 : 48;
-        for (y = 0; y < CH; y++) {
-            int a = top_a + (bot_a - top_a) * y / (CH - 1);
-            uint32_t tc = mix(top_col, bot_col, y * 255 / (CH - 1));
-            uint32_t *dst = sc_base + (size_t)y * CW;
-            for (x = 0; x < CW; x++) dst[x] = mix(dst[x], tc, a);
-        }
-    }
+    if (light == 0 || light == 2) sc_tint_sky(light);
 
     if (add_chrome) {
         /* 1) Alt karartma: (6,12,14), y=376->0, y=423->0.72, y=480->0.90 */
@@ -369,149 +581,6 @@ static void sc_build_digits(int hh, int mm)
     sc_box_blur_pass(sc_shd, sc_shd, 7);
 }
 
-static void sc_draw_celestial(int light, int cm)
-{
-    int ns = g_night_start, ne = g_night_end;
-    int cm15, dur, el, cx, cy, x, y, x0, x1, y0, y1;
-    int halo_r, disk_r, is_half = 0;
-    float t, arc;
-
-    night_bounds(&ns, &ne);
-    cm15 = (cm / 15) * 15; /* 15 dk adimlarla konum degisir */
-
-    if (light == 0) {
-        /* Sabah: solda ufuktan yari dogan turuncu gunes */
-        el = (cm15 - ne + 1440) % 1440;
-        t = (float)el / 120.0f;
-        if (t < 0.0f) t = 0.0f;
-        if (t > 1.0f) t = 1.0f;
-        cx = 120 + (int)(t * 70.0f + 0.5f);
-        cy = 152 - (int)(t * 28.0f + 0.5f);
-        halo_r = 92;
-        disk_r = 28;
-        is_half = 1;
-    } else if (light == 2) {
-        /* Gun batimi: sagda ufuktan yari batan koyu turuncu gunes */
-        el = 120 - ((ns - cm15 + 1440) % 1440);
-        t = (float)el / 120.0f;
-        if (t < 0.0f) t = 0.0f;
-        if (t > 1.0f) t = 1.0f;
-        cx = 664 + (int)(t * 70.0f + 0.5f);
-        cy = 124 + (int)(t * 28.0f + 0.5f);
-        halo_r = 96;
-        disk_r = 30;
-        is_half = 1;
-    } else if (light == 1) {
-        /* Gunduz: ust gokyuzu yayinda parlak gunes */
-        dur = (ns - ne + 1440) % 1440;
-        el  = (cm15 - ne + 1440) % 1440;
-        if (dur <= 0) dur = 720;
-        t = (float)el / (float)dur;
-        if (t < 0.0f) t = 0.0f;
-        if (t > 1.0f) t = 1.0f;
-        arc = sinf(t * 3.14159265f);
-        cx = 185 + (int)(t * 484.0f + 0.5f);
-        cy = 128 - (int)(arc * 82.0f + 0.5f);
-        halo_r = 72;
-        disk_r = 22;
-    } else {
-        /* Gece: gokyuzu yayinda soluk ay */
-        dur = (ne - ns + 1440) % 1440;
-        el  = (cm15 - ns + 1440) % 1440;
-        if (dur <= 0) dur = 720;
-        t = (float)el / (float)dur;
-        if (t < 0.0f) t = 0.0f;
-        if (t > 1.0f) t = 1.0f;
-        arc = sinf(t * 3.14159265f);
-        cx = 110 + (int)(t * 634.0f + 0.5f);
-        cy = 148 - (int)(arc * 102.0f + 0.5f);
-        halo_r = 64;
-        disk_r = 19;
-    }
-
-    x0 = cx - halo_r; if (x0 < 0) x0 = 0;
-    x1 = cx + halo_r; if (x1 >= CW) x1 = CW - 1;
-    y0 = cy - halo_r; if (y0 < 0) y0 = 0;
-    y1 = cy + halo_r; if (y1 >= CH) y1 = CH - 1;
-
-    for (y = y0; y <= y1; y++) {
-        uint32_t *dst = cv + (size_t)y * CW;
-        const uint8_t *om = sc_on + (size_t)y * CW;
-        float dy = (float)(y - cy);
-        /* Yarim gunes efekti: ufuk cizgisinin altinda yumusak kesme */
-        int hvis = 255;
-        if (is_half) {
-            if (y > 158) continue;
-            if (y > 142) hvis = (158 - y) * 255 / 16;
-        }
-        for (x = x0; x <= x1; x++) {
-            int vis = ((255 - om[x]) * hvis) / 255;
-            float dx, d, k;
-            if (!vis) continue;
-            dx = (float)(x - cx);
-            d = sqrtf(dx * dx + dy * dy);
-            if (d > (float)halo_r) continue;
-
-            if (light == 0 || light == 2) {
-                /* Turuncu sabah / gun batimi halesi + yarim gunes diski */
-                uint32_t hcol = (light == 0) ? 0xFFFF983Cu : 0xFFFF6820u;
-                uint32_t c_in = (light == 0) ? 0xFFFFE290u : 0xFFFFC45Cu;
-                uint32_t c_out = (light == 0) ? 0xFFFF7A18u : 0xFFF04E0Cu;
-                int ha_max = (light == 0) ? 95 : 112;
-                k = 1.0f - d / (float)halo_r;
-                int ha = (int)(k * k * (float)ha_max * (float)vis / 255.0f);
-                if (ha > 0) dst[x] = mix(dst[x], hcol, ha);
-                if (d < (float)disk_r + 1.5f) {
-                    float edge = ((float)disk_r + 1.0f - d) * 0.65f;
-                    if (edge > 1.0f) edge = 1.0f;
-                    if (edge > 0.0f) {
-                        int rt = (int)(d * 255.0f / (float)disk_r);
-                        uint32_t col = mix(c_in, c_out, rt > 255 ? 255 : rt);
-                        int da = (int)(edge * (float)vis);
-                        if (da > 0) dst[x] = mix(dst[x], col, da);
-                    }
-                }
-            } else if (light == 1) {
-                /* Gunes halesi + sicak cekirdek */
-                k = 1.0f - d / (float)halo_r;
-                int ha = (int)(k * k * 72.0f * (float)vis / 255.0f);
-                if (ha > 0) dst[x] = mix(dst[x], 0xFFFFF1C4u, ha);
-                if (d < (float)disk_r + 1.5f) {
-                    float edge = ((float)disk_r + 1.0f - d) * 0.65f;
-                    if (edge > 1.0f) edge = 1.0f;
-                    if (edge > 0.0f) {
-                        int rt = (int)(d * 255.0f / (float)disk_r);
-                        uint32_t col = mix(0xFFFFFBE8u, 0xFFFFDF78u, rt > 255 ? 255 : rt);
-                        int da = (int)(edge * (float)vis);
-                        if (da > 0) dst[x] = mix(dst[x], col, da);
-                    }
-                }
-            } else {
-                /* Ay halesi + soluk disk + 3 hafif krater */
-                k = 1.0f - d / (float)halo_r;
-                int ha = (int)(k * k * 52.0f * (float)vis / 255.0f);
-                if (ha > 0) dst[x] = mix(dst[x], 0xFFA8C4F0u, ha);
-                if (d < (float)disk_r + 1.5f) {
-                    float edge = ((float)disk_r + 1.0f - d) * 0.65f;
-                    if (edge > 1.0f) edge = 1.0f;
-                    if (edge > 0.0f) {
-                        int rt = (int)(d * 255.0f / (float)disk_r);
-                        uint32_t col = mix(0xFFEEF3FFu, 0xFFC5D4EEu, rt > 255 ? 255 : rt);
-                        float c1 = (dx + 6.0f) * (dx + 6.0f) + (dy + 4.0f) * (dy + 4.0f);
-                        float c2 = (dx - 5.0f) * (dx - 5.0f) + (dy - 6.0f) * (dy - 6.0f);
-                        float c3 = (dx + 2.0f) * (dx + 2.0f) + (dy - 9.0f) * (dy - 9.0f);
-                        if (c1 < 25.0f) col = mix(col, 0xFF9FB2D2u, 70);
-                        else if (c2 < 16.0f) col = mix(col, 0xFF9FB2D2u, 55);
-                        else if (c3 < 9.0f) col = mix(col, 0xFF9FB2D2u, 50);
-                        int da = (int)(edge * (float)vis);
-                        if (da > 0) dst[x] = mix(dst[x], col, da);
-                    }
-                }
-            }
-        }
-    }
-}
-
 static void sc_draw_motor(int x_anchor, int y_anchor)
 {
     int x, y;
@@ -568,6 +637,7 @@ static int draw_menu_scene(int sahne)
 
     if (sahne < SC_DEF_BASE || sahne >= 10) return -1;
     def = &SC_DEFS[sahne - SC_DEF_BASE];
+    sc_sky_i = sahne - SC_DEF_BASE;
     if (!sc_alloc_bufs(def->has_su)) return -1;
 
     need_scene = (sc_cur_scene != sahne);
@@ -905,6 +975,7 @@ static int draw_menu_uydu(void)
     if (sc_cur_scene != 10 || sc_cur_light != light) {
         sc_cur_scene = -1;
         sc_cur_light = -1;
+        sc_sky_i = -1;
         if (sc_load_mask("uydu", "maske_on.png", sc_on) != 0) return -1;
         if (sc_load_base("uydu", light, 0, 0) != 0) return -1; /* alt karartma & direk YOK */
         sc_cur_scene = 10;
