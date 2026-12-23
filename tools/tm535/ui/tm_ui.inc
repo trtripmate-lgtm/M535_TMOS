@@ -387,16 +387,22 @@ static void cfg_save(void)
     }
 }
 
-static void apply_bri(int v)
+static int bri_now(void) { return night_now() ? g_night_bri : g_bri; }
+
+static void bri_send(void)
 {
     char b[48];
+    if (!engine_ok || g_focus_mode) return;
+    snprintf(b, sizeof b, "{\"cmd\":64,\"ret\":1,\"value\":%d}", bri_now());
+    ucmd(b, 0, NULL, 0);
+}
+
+static void bri_set(int night, int v)
+{
     if (v < 10) v = 10;
     if (v > 100) v = 100;
-    g_bri = v;
-    if (engine_ok && !g_focus_mode) {
-        snprintf(b, sizeof b, "{\"cmd\":64,\"ret\":1,\"value\":%d}", g_bri);
-        ucmd(b, 0, NULL, 0);
-    }
+    if (night) g_night_bri = v; else g_bri = v;
+    if (night == night_now()) bri_send();
     cfg_save();
     dirty = 1;
 }
@@ -415,11 +421,7 @@ static void focus_mode_set(int on)
         flush();
         dirty = 0;
     } else {
-        if (engine_ok) {
-            int bv = (night_now() && g_theme_mode == 0) ? g_night_bri : g_bri;
-            snprintf(b, sizeof b, "{\"cmd\":64,\"ret\":1,\"value\":%d}", bv);
-            ucmd(b, 0, NULL, 0);
-        }
+        bri_send();
         dirty = 1;
     }
     L("ODAK MODU %s", g_focus_mode ? "ACIK" : "KAPALI");
@@ -433,13 +435,17 @@ static void apply_theme(int send_motor)
         char b[48];
         snprintf(b, sizeof b, "{\"cmd\":153,\"ret\":1,\"value\":%d}", n ? 1 : 0);
         ucmd(b, 0, NULL, 0);
-        if (g_theme_mode == 0) {
-            snprintf(b, sizeof b, "{\"cmd\":64,\"ret\":1,\"value\":%d}", n ? g_night_bri : g_bri);
-            ucmd(b, 0, NULL, 0);
-        }
+        bri_send();
     }
     g_night_cur = n;
     dirty = 1;
+}
+
+static int snap10_step(int m, int dir)
+{
+    m = ((m % 1440) + 1440) % 1440;
+    if (dir > 0) return (((m / 10) + 1) * 10) % 1440;
+    return (((m + 1439) / 10) * 10) % 1440;
 }
 
 static void break_reset(int mins)
@@ -2313,12 +2319,9 @@ static void handle_touch(int st, int rx, int ry)
                     }
                 }
                 else if (hit == H_BRI) {
-                    int nb = ((g_bri / 10) % 10 + 1) * 10;
-                    g_theme_mode = (nb < 50) ? 1 : 2;
-                    apply_bri(nb);
-                    apply_theme(1);
-                    cfg_save();
-                    show_bri_banner(g_bri);
+                    int nb = ((bri_now() / 10) % 10 + 1) * 10;
+                    bri_set(night_now(), nb);
+                    show_bri_banner(nb);
                 }
                 else if (hit == H_MODE) {
                     g_theme_mode = (g_theme_mode + 1) % 3;
@@ -2447,12 +2450,12 @@ static void handle_touch(int st, int rx, int ry)
                 else if (inrect(x, y, 576, 82, 254, 102)) { g_night_solar = 0; apply_theme(1); cfg_save(); }
                 else if (g_night_solar && inrect(x, y, 614, 224, 88, 72)) { if (g_solar_ofs > -60) g_solar_ofs -= 10; apply_theme(1); cfg_save(); }
                 else if (g_night_solar && inrect(x, y, 720, 224, 88, 72)) { if (g_solar_ofs < 90) g_solar_ofs += 10; apply_theme(1); cfg_save(); }
-                else if (!g_night_solar && inrect(x, y, 614, 206, 88, 48)) { g_night_start = (g_night_start + 1440 - 10) % 1440; apply_theme(1); cfg_save(); }
-                else if (!g_night_solar && inrect(x, y, 720, 206, 88, 48)) { g_night_start = (g_night_start + 10) % 1440; apply_theme(1); cfg_save(); }
-                else if (!g_night_solar && inrect(x, y, 614, 274, 88, 48)) { g_night_end = (g_night_end + 1440 - 10) % 1440; apply_theme(1); cfg_save(); }
-                else if (!g_night_solar && inrect(x, y, 720, 274, 88, 48)) { g_night_end = (g_night_end + 10) % 1440; apply_theme(1); cfg_save(); }
-                else if (inrect(x, y, 614, 372, 88, 60)) { if (g_night_bri > 10) g_night_bri -= 10; apply_theme(1); cfg_save(); }
-                else if (inrect(x, y, 720, 372, 88, 60)) { if (g_night_bri < 100) g_night_bri += 10; apply_theme(1); cfg_save(); }
+                else if (!g_night_solar && inrect(x, y, 614, 206, 88, 48)) { g_night_start = snap10_step(g_night_start, -1); apply_theme(1); cfg_save(); }
+                else if (!g_night_solar && inrect(x, y, 720, 206, 88, 48)) { g_night_start = snap10_step(g_night_start, +1); apply_theme(1); cfg_save(); }
+                else if (!g_night_solar && inrect(x, y, 614, 274, 88, 48)) { g_night_end = snap10_step(g_night_end, -1); apply_theme(1); cfg_save(); }
+                else if (!g_night_solar && inrect(x, y, 720, 274, 88, 48)) { g_night_end = snap10_step(g_night_end, +1); apply_theme(1); cfg_save(); }
+                else if (inrect(x, y, 614, 372, 88, 60)) { bri_set(1, g_night_bri - 10); }
+                else if (inrect(x, y, 720, 372, 88, 60)) { bri_set(1, g_night_bri + 10); }
             } else if (g_sub == SUB_SHORTCUT) {
                 if (inrect(x, y, 304, 82, 254, 180)) { g_float_btn = 1; cfg_save(); dirty = 1; }
                 else if (inrect(x, y, 576, 82, 254, 180)) { g_float_btn = 0; cfg_save(); dirty = 1; }
@@ -2562,7 +2565,7 @@ static void handle_touch(int st, int rx, int ry)
                 if (inrect(x, y, 304, 286, 526, 72)) {
                     cfg_defaults();
                     apply_theme(1);
-                    apply_bri(g_bri);
+                    bri_send();
                     break_reset(BREAK_MINS[g_break_idx]);
                     cfg_save();
                     g_sub = SUB_NONE; mode = M_SETTINGS;
@@ -2577,7 +2580,7 @@ static void handle_touch(int st, int rx, int ry)
                 int idx = (x - bx) / (bw + gap);
                 if (idx < 0) idx = 0;
                 if (idx > 9) idx = 9;
-                apply_bri((idx + 1) * 10);
+                bri_set(night_now(), (idx + 1) * 10);
                 return;
             }
             if (st == 0 && (inrect(x, y, BRI_OK[0], BRI_OK[1], BRI_OK[2], BRI_OK[3]) ||

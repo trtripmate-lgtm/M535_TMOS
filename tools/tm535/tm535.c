@@ -998,7 +998,7 @@ int main(void) {
     L("INIT komutlari gonderildi (%d adet, juices_mode=%d)", i, g_link_mode ? 1 : 0);
     g_night_cur = -1;
     apply_theme(1);
-    apply_bri(g_bri);
+    bri_send();
   }
 
   mode = M_MENU;
