@@ -14,8 +14,8 @@
 #include <arpa/inet.h>
 #include "../tm_ab.h"
 
-#define M535_VER_STR      "1.2.11"
-#define M535_VER_CODE     100211u
+#define M535_VER_STR      "1.2.12"
+#define M535_VER_CODE     100212u
 #define M535_OTA_JSON_URL "https://raw.githubusercontent.com/trtripmate-lgtm/OTA/main/m535/latest.json"
 #define M535_WIFI_CONF    "/mnt/UDISK/wifi_sta.conf"
 #define M535_OTA_TMP      "/tmp/ota_usr.upgrade"
@@ -900,6 +900,49 @@ static const char * const WKB_ROWS[3][3] = {
     { "1234567890", "!@#$%^&*()", "-_=+/:;,.?" }
 };
 
+static void wota_draw_wrap(const ui_font_t *f, int x, int y, int max_w, int line_h, int max_lines, const char *s, uint32_t col)
+{
+    int line = 0;
+    const char *p = s;
+    if (!s || !s[0]) return;
+    while (*p && line < max_lines) {
+        char buf[160];
+        const char *q = p, *last_sp = NULL, *end = p;
+        size_t len;
+        while (*q && *q != '\n') {
+            if (*q == ' ' || *q == ',') last_sp = q + (*q == ',' ? 1 : 0);
+            len = (size_t)(q - p) + 1;
+            if (len >= sizeof buf - 1) break;
+            memcpy(buf, p, len);
+            buf[len] = 0;
+            /* UTF-8 devam baytini yarim kesme */
+            while (((unsigned char)q[1] & 0xC0u) == 0x80u && len + 1 < sizeof buf - 1) {
+                q++; len++; buf[len - 1] = *q; buf[len] = 0;
+            }
+            if (ftext_w(f, buf) > max_w) {
+                if (last_sp && last_sp > p) end = last_sp;
+                else end = (q > p) ? q : p + 1;
+                break;
+            }
+            end = q + 1;
+            q++;
+        }
+        len = (size_t)(end - p);
+        if (len >= sizeof buf) len = sizeof buf - 1;
+        memcpy(buf, p, len);
+        buf[len] = 0;
+        while (len > 0 && (buf[len - 1] == ' ' || buf[len - 1] == '\r')) buf[--len] = 0;
+        if (line == max_lines - 1 && (*end && *end != '\n')) {
+            if (len > 3 && len < sizeof buf - 4) strcpy(buf + len - 3, "...");
+        }
+        ftext(f, x, y + line * line_h, buf, col);
+        line++;
+        p = end;
+        while (*p == ' ' || *p == '\r') p++;
+        if (*p == '\n') p++;
+    }
+}
+
 static void draw_wota(void)
 {
     char b[96];
@@ -983,7 +1026,7 @@ static void draw_wota(void)
     ftext(&F_B28, 48, 152, g_wota_msg, (g_wota_st == WOTA_ST_ERR) ? T.red : T.fg);
 
     if (g_wota_st == WOTA_ST_READY) {
-        ftext(&F_B22, 48, 210, g_wota_new_log, T.accent_text);
+        wota_draw_wrap(&F_B22, 48, 208, 758, 30, 4, g_wota_new_log, T.accent_text);
         tm_card(24, 392, 392, 68, 16, T.surface2, T.line, 3);
         ftext_c(&F_B22, 220, 415, TR("A\xC4\x9E SE\xC3\x87"), T.fg);
         tm_card(438, 392, 392, 68, 16, T.accent, T.accent, 3);

@@ -336,7 +336,7 @@ static void st5_draw_isik(void)
         uint32_t fc = active ? T.accent : mix(st5_rail_bg(), T.accent, 115);
         int seg;
         ftext(&F_B22, 212, row_y + 4, is_n ? TR("Gece \xC4\xB1\xC5\x9F\xC4\xB1\xC4\x9F\xC4\xB1") : TR("G\xC3\xBCnd\xC3\xBCz \xC4\xB1\xC5\x9F\xC4\xB1\xC4\x9F\xC4\xB1"), T.fg);
-        snprintf(b, sizeof b, "%%%d%s", val, active ? " · aktif" : "");
+        snprintf(b, sizeof b, "%%%d%s", val, active ? TR(" \xC2\xB7 aktif") : "");
         ftext(&F_B18, 212, row_y + 32, b, active ? T.accent_text : T.mute);
         st5_btn(370, row_y, 56, 56, "-", 0, &F_B28);
         for (seg = 0; seg < 10; seg++) {
@@ -359,7 +359,7 @@ static void st5_draw_surus(void)
     if (toplam > 0) {
         snprintf(b, sizeof b, "%d dk %s", g_break_rem_min, TR("sonra mola"));
         ftext(&F_B28, 212, 26, b, T.fg);
-        snprintf(b, sizeof b, "Her %d dk bir hat\xC4\xB1rlat\xC4\xB1r", toplam);
+        snprintf(b, sizeof b, TR("Her %d dk bir hat\xC4\xB1rlat\xC4\xB1r"), toplam);
         ftext(&F_B18, 212, 60, b, T.mute);
         st5_btn(676, 26, 146, 54, TR("Ba\xC5\x9Ftan say"), 0, &F_B22);
         mx = 48 + (int)((float)g_break_idx * 102.0f * (float)(toplam - g_break_rem_min) / (float)toplam);
