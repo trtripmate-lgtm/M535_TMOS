@@ -20,8 +20,6 @@
 static void tm_solar_calc(int tz_half, int yday, int ofs_min, int *out_sr, int *out_ss)
 {
     double deg2rad = 3.141592653589793 / 180.0;
-    double tz_h = (double)tz_half * 0.5;
-    double lon = tz_h * 15.0; /* standart meridyen -> ogle ~12:00 yerel */
     double lat_r = 39.9 * deg2rad;
     double g, eqtime, decl, cos_ha, ha_deg, sr, ss;
 
@@ -37,16 +35,16 @@ static void tm_solar_calc(int tz_half, int yday, int ofs_min, int *out_sr, int *
     if (cos_ha < -1.0) { *out_sr = 0; *out_ss = 1439; return; }
     ha_deg = acos(cos_ha) / deg2rad;
 
-    sr = 720.0 - 4.0 * (lon + ha_deg) - eqtime + tz_h * 60.0 + (double)ofs_min;
-    ss = 720.0 - 4.0 * (lon - ha_deg) - eqtime + tz_h * 60.0 + (double)ofs_min;
+    sr = 720.0 - 4.0 * ha_deg - eqtime + (double)(tz_half - TM_TZ_HALF_DEF) * 30.0 + (double)ofs_min;
+    ss = 720.0 + 4.0 * ha_deg - eqtime + (double)(tz_half - TM_TZ_HALF_DEF) * 30.0 + (double)ofs_min;
 
     while (sr < 0.0) sr += 1440.0;
     while (sr >= 1440.0) sr -= 1440.0;
     while (ss < 0.0) ss += 1440.0;
     while (ss >= 1440.0) ss -= 1440.0;
 
-    *out_sr = (int)(sr + 0.5) % 1440;
-    *out_ss = (int)(ss + 0.5) % 1440;
+    *out_sr = (((int)(sr + 5.0)) / 10 * 10) % 1440;
+    *out_ss = (((int)(ss + 5.0)) / 10 * 10) % 1440;
 }
 
 #endif /* TM_SOLAR_INC */

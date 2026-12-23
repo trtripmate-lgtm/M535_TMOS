@@ -1682,6 +1682,8 @@ static void hy_settings_bubble(int sel)
     if (sel < 2) hy_fillet(178, yb - 3, 178, yb + 14, fc, bc);
 }
 
+static void draw_settings_v2(void);
+
 static void draw_settings(void)
 {
     static const char * const TABS[3] = { "EKRAN", "S\xC3\x9CR\xC3\x9C\xC5\x9E", "S\xC4\xB0STEM" };
@@ -2090,7 +2092,7 @@ static void draw_bright(void)
 {
     char b[16];
     int i, bx = BRI_CARD[0] + 40, by = BRI_CARD[1] + 98, bw = 54, gap = 6;
-    if (prev_mode == M_SETTINGS) draw_settings();
+    if (prev_mode == M_SETTINGS) draw_settings_v2();
     else if (prev_mode == M_SUB) draw_sub();
     else draw_menu();
     tm_card(BRI_CARD[0], BRI_CARD[1], BRI_CARD[2], BRI_CARD[3], 22, T.surface, T.accent, 3);
@@ -2112,7 +2114,7 @@ static const int BRK_RESET[4]  = { 447, 296, 240, 52 };
 
 static void draw_break_modal(void)
 {
-    if (prev_mode == M_SETTINGS) draw_settings();
+    if (prev_mode == M_SETTINGS) draw_settings_v2();
     else if (prev_mode == M_SUB) draw_sub();
     else draw_menu();
     tm_card(BRK_CARD[0], BRK_CARD[1], BRK_CARD[2], BRK_CARD[3], 22, T.surface, T.red, 3);
@@ -2258,6 +2260,8 @@ static void carplay_notch_update(int old_cx)
     flush_rect(x0, 0, x1 - x0, NOTCH_H + 4);
 }
 
+#include "tm_settings.inc"
+
 static void redraw(void)
 {
     long t_a = now_ms();
@@ -2269,7 +2273,7 @@ static void redraw(void)
     }
     if (mode == M_MENU) draw_menu();
     else if (mode == M_RIDEPLAY) draw_rideplay();
-    else if (mode == M_SETTINGS) draw_settings();
+    else if (mode == M_SETTINGS) draw_settings_v2();
     else if (mode == M_SUB) draw_sub();
     else if (mode == M_BRIGHT) draw_bright();
     else if (mode == M_BREAK_MODAL) draw_break_modal();
@@ -2330,17 +2334,17 @@ static void handle_touch(int st, int rx, int ry)
                 } else if (hit == H_FOCUS) {
                     show_toast(g_focus_enabled ? TR("Ekran\xC4\xB1 kapatmak i\xC3\xA7in 2 sn bas\xC4\xB1l\xC4\xB1 tutun") : TR("Odaklanma modu kapal\xC4\xB1"));
                 } else if (hit == H_MOLA) {
-                    g_sub = SUB_BREAK; mode = M_SUB;
+                    g_set_tab = 2; g_set_pg = PG_NONE; mode = M_SETTINGS;
                 } else if (hit == H_BADGE) {
                     if (g_tpms_enabled) {
-                        g_sub = SUB_TPMS; mode = M_SUB;
+                        g_set_tab = 2; g_set_pg = PG_NONE; mode = M_SETTINGS;
                     } else {
                         g_theme_mode = (g_theme_mode + 1) % 3;
                         apply_theme(1); cfg_save();
                         show_toast(TR("G\xC3\xB6r\xC3\xBCn\xC3\xBCm: %s"), TR(MODE_NAMES[g_theme_mode]));
                     }
                 } else if (hit == H_SET) {
-                    mode = M_SETTINGS;
+                    g_set_pg = PG_NONE; mode = M_SETTINGS;
                 }
             }
         }
@@ -2371,40 +2375,8 @@ static void handle_touch(int st, int rx, int ry)
             }
         }
     } else if (mode == M_SETTINGS) {
-        if (st == 0) {
-            int i;
-            if (inrect(x, y, ST_BACK_R[0], ST_BACK_R[1], ST_BACK_R[2], ST_BACK_R[3])) {
-                mode = M_MENU; dirty = 1; return;
-            }
-            for (i = 0; i < 3; i++) {
-                if (inrect(x, y, ST_TAB_R[i][0], ST_TAB_R[i][1], ST_TAB_R[i][2], ST_TAB_R[i][3])) {
-                    g_set_tab = i; dirty = 1; return;
-                }
-            }
-            for (i = 0; i < 6; i++) {
-                if (inrect(x, y, ST_TILE_R[i][0], ST_TILE_R[i][1], ST_TILE_R[i][2], ST_TILE_R[i][3])) {
-                    if (g_set_tab == 0) {
-                        if (i == 0) { g_dashsel = g_dash; g_ds_flow = 0; g_sub = SUB_DASHSEL; mode = M_SUB; }
-                        else if (i == 1) { g_ds_flow = 0; g_sub = SUB_THEME; mode = M_SUB; }
-                        else if (i == 2) { g_sub = SUB_NIGHT; mode = M_SUB; }
-                        else if (i == 3) { g_sub = SUB_SHORTCUT; mode = M_SUB; }
-                        else if (i == 4) { g_sub = SUB_COCKPIT; mode = M_SUB; }
-                        else if (i == 5) { g_sub = SUB_FOCUS; mode = M_SUB; }
-                    } else if (g_set_tab == 1) {
-                        if (i == 0) { g_sub = SUB_BREAK; mode = M_SUB; }
-                        else if (i == 1) { g_sub = SUB_TPMS; mode = M_SUB; }
-                    } else {
-                        if (i == 0) { g_sub = SUB_LANG; mode = M_SUB; }
-                        else if (i == 1) { if (g_sm_on) sysmon_poll(); g_sub = SUB_INFO; mode = M_SUB; }
-                        else if (i == 2) { g_sub = SUB_UPDATE; mode = M_SUB; }
-                        else if (i == 3) { g_sub = SUB_SDFMT; mode = M_SUB; }
-                        else if (i == 4) { g_sub = SUB_RESET; mode = M_SUB; }
-                    }
-                    dirty = 1;
-                    return;
-                }
-            }
-        }
+        handle_settings_touch(st, x, y);
+        return;
     } else if (mode == M_SUB) {
         if (st == 0) {
             int i;
@@ -2413,7 +2385,7 @@ static void handle_touch(int st, int rx, int ry)
                     if (g_wota_st == WOTA_ST_DL || g_wota_st == WOTA_ST_FLASH) return;
                     if (g_wota_st == WOTA_ST_KB) { g_wota_st = WOTA_ST_LIST; dirty = 1; return; }
                     wota_restore_ap();
-                    g_sub = SUB_UPDATE;
+                    g_sub = SUB_NONE; g_set_tab = 4; g_set_pg = PG_UPD; mode = M_SETTINGS;
                 } else if (g_sub == SUB_THEME && g_ds_flow) { g_ds_flow = 0; g_sub = SUB_DASHSEL; }
                 else { g_sub = SUB_NONE; mode = M_SETTINGS; }
                 dirty = 1; return;

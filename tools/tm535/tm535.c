@@ -1169,7 +1169,8 @@ int main(void) {
       struct tm *tmv = localtime(&tt);
       if (mode == M_MENU && tmv->tm_hour * 60 + tmv->tm_min != clock_min)
         dirty = 1;
-      if (mode == M_SUB && g_sub == SUB_INFO && g_sm_on) {
+      if ((mode == M_SUB && g_sub == SUB_INFO && g_sm_on) ||
+          (mode == M_SETTINGS && g_set_tab == 4 && g_set_pg == PG_INFO && g_sm_on)) {
         sysmon_poll();
         dirty = 1;
       }
