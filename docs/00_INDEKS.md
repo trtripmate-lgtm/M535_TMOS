@@ -25,10 +25,11 @@
 - **TPMS durumu:** Üründe kamera portu/GPS/433 MHz yok; `application` içinde BLE TPMS logları (`[TPMS_LOG] ble_search_open`, `mpp_msg_get_tire_pressure_data`) mevcut.
 - **Kamera notu:** Stok yazılım kameralı donanımı da destekliyor (`/mnt/extsd/Front|Rear`, TP2804/TP9953 sürücüleri). TMOS kameraya hazır yapılır, menüde kamera yer almaz (`TM_CAMERA=0`).
 - **Mimari karar:** tmapp `application`'ın yerini alır; `mpp_app` + `gocsdk` aynen kalır. Ayrıntı: `docs/10_m535_stok_mimari_bulgulari.md`.
-- **Bekleyen iş (22 Aralık 2026 — yarın devam):**
-  - **Tamamlananlar:** `v1.2.8` (2-JPG adaptif sahne, `28→16` dosya, `/usr` boş alan `~600 KB`) ve `v1.2.9` (`SC_SKY` dağ sınırı + `sc_tint_sky` gün batımı + hareketli güneş/ay, OTA yayınlandı: `M535v1.2.9`, `min_base_ver: 100208`, `main`: `bf413f3`).
-  - **Yarım / commit edilmedi (yerel `tm_ui.inc` + `tm535.c`, derlenmedi):** Ayarlar 1. adım (**Işık mantığı**): `bri_now()` / `bri_send()` / `bri_set()` eklendi (`apply_bri()` kalktı), `H_BRI` otomatik modu bozmadan aktif parlaklığı `+10` artırıyor, `snap10_step()` ile gece başlangıç/bitiş saatleri `10 dk` katlarına yuvarlanıyor (`17:59 → 18:00`).
-  - **Yarın yapılacak (Ayarlar 2–4. adımlar):** Handoff `yeni_ekranlar/GEMINI_HANDOFF_ayarlar.md` (`ayarlar_onizleme/`): **mevcut baloncuk çerçeve yapısı (`hy_settings_bubble()` + `hy_fillet()`) korunacak**, sağda 5 yeni sekme içi tasarım (`Görünüm`, `Işık`, `Sürüş`, `CarPlay`, `Sistem`) uygulanacak. `Işık > Güneşe göre` dakika ofseti yerine sade **bölge odaklı** (`Doğu / Orta / Batı` gibi) yapılacak.
+- **Aktif durum (23 Aralık 2026 — `v1.2.12` yayında):**
+  - **Canlı OTA:** `M535v1.2.12` (`ver_code: 100212`, `min_base_ver: 100208`, hızlı A/B OTA `365.550 B`, `/usr` Base `6.348.861 B` / `~584 KB` boş) — `trtripmate-lgtm/M535_TMOS` `main`: `72ddc07`.
+  - **Tamamlanan son büyük adımlar (`v1.2.8 → v1.2.12`):** 5 adaptif sahne **28 → 17 dosyaya / `408,3 KB` ham** indirildi; `SC_SKY[4][427]` dağ/deniz sınırı + `sc_tint_sky()` gün batımı + 15 dk adımlı hareketli güneş/ay; **`bri_now()`/`bri_send()`/`bri_set()`** ışık mantığı (`H_BRI` modu bozmadan `+10`); **5 sekmeli baloncuk çerçeveli yeni Ayarlar (`tm_settings.inc`)**; **UTC saat dilimi (30 dk adım) + 10 dk yuvarlanan gün doğumu/batımı**; **9 dil tam çeviri (`TM_LANG_N = 995`)**; **Wi-Fi OTA `changelog` satır kaydırma (`wota_draw_wrap()`)**.
+  - **Tanıtım / Pazarlama Briefi (Claude için):** **`docs/30_URUN_TANITIM_VE_OZELLIKLER_OZETI.md`** — tüm doğrulanmış özellikler, 11 tema listesi, 5 ayar sekmesi, "söylenmeyecekler" listesi ve hazır medya yolları.
+  - **Sıradaki teknik küçük işler:** ölü `draw_settings()` uyarısının temizlenmesi, BLE TPMS köprüsü (`mpp_msg_get_tire_pressure_data`), cihaz testinde `draw=` sürelerinin ölçülmesi.
 - **Sıradaki adım:** Bkz. "Devir notu (15 Aralık 2026)" aşağıda. Derleme yalnızca "derle" denince.
 
 ### Devir notu (15 Aralık 2026) — yerel çalışmaya geçiş
