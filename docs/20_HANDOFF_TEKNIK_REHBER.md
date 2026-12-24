@@ -24,7 +24,7 @@
 
 | Yol | Görevi |
 | --- | --- |
-| `tools/tm535/tm_ab.h` | A/B slot sabitleri (`TM_SLOT_A_OFF=0x6A0000`, `TM_SLOT_B_OFF=0x720000`, `TM_BASE_VER=100200`), 64 B `tm_slot_hdr_t`, gömülü saf-C SHA-256 ve başlık okuma/FNV doğrulama |
+| `tools/tm535/tm_ab.h` | A/B slot sabitleri (`TM_SLOT_A_OFF=0x6A0000`, `TM_SLOT_B_OFF=0x720000`, `TM_BASE_VER=100213`), 64 B `tm_slot_hdr_t`, gömülü saf-C SHA-256 ve başlık okuma/FNV doğrulama |
 | `tools/tm535/tm_launcher.c` | `/usr/bin/application` A/B başlatıcı: Slot A/B seçimi, SHA-256 doğrulama, `/lib/libz.so.1` (`dlopen`) ile `/tmp/tm535` açma, 15 sn crash watchdog + otomatik rollback → `/usr/bin/tm535_base` |
 | `tools/tm535/tm535.c` | Ana uygulama: `fb0` çift tampon + `flush_alpha()` (açılış fade-in) + `flush_rect()` (CarPlay TM Kokpit kısmi çizim), `sitronix_ts_i2c` okuma, UDP `127.0.0.1:7080` motor istemcisi, `/tmp/tui_msg` sunucusu (`0x1004`/`0x2095` CarPlay Home dönüşü), `fix_carplay_ini()`, ana olay döngüsü |
 | `tools/tm535/ui/tm_scene.inc` | Yaşayan manzara tema motoru (`6: Kanyon`, `7: Sahil Yolu`, `8: Çam Ormanı`, `9: Otoyol`, `10: Uydu`): **17 dosya (`408,3 KB` ham)** — her temada 2 taban JPG (`gunduz` + `gece` `q=70`) + tek `maske_on.png` (+ Sahil `maske_su.png` + ortak `motor.png`); **`SC_SKY[4][427]`** dağ/deniz sınırı, **`sc_tint_sky()`** sabah/gün batımı dikey gradyanı, **`sc_draw_celestial()`** 15 dk adımlı hareketli güneş/ay (kraterli), `F_S220` / `F_S116` saat |

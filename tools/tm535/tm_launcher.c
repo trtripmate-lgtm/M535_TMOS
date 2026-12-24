@@ -221,13 +221,14 @@ int main(int argc, char **argv)
     mfd = open(TM_AB_MTD_DEV, O_RDONLY);
     if (mfd >= 0) {
         tm_slot_hdr_t h;
-        if (tm_slot_read_hdr(mfd, TM_SLOT_A_OFF, &h) == 0) {
+        /* Base'den eski slot kalintidir, kullanilmaz */
+        if (tm_slot_read_hdr(mfd, TM_SLOT_A_OFF, &h) == 0 && h.ver_code >= TM_BASE_VER) {
             cands[nc].name = "A";
             cands[nc].off  = TM_SLOT_A_OFF;
             cands[nc].hdr  = h;
             nc++;
         }
-        if (tm_slot_read_hdr(mfd, TM_SLOT_B_OFF, &h) == 0) {
+        if (tm_slot_read_hdr(mfd, TM_SLOT_B_OFF, &h) == 0 && h.ver_code >= TM_BASE_VER) {
             cands[nc].name = "B";
             cands[nc].off  = TM_SLOT_B_OFF;
             cands[nc].hdr  = h;

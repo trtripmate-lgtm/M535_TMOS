@@ -1126,7 +1126,7 @@ int main(void) {
         if (v49 == 0) {
           if (g_link_connected) {
             g_link_connected = 0;
-            if (mode == M_RIDEPLAY) dirty = 1;
+            if (mode == M_RIDEPLAY || mode == M_MENU) dirty = 1;
           }
           auto_armed = 1;
           if (mode == M_CARPLAY) {
@@ -1136,7 +1136,7 @@ int main(void) {
         } else if (cp_ok || aa_ok) {
           if (!g_link_connected) {
             g_link_connected = 1;
-            if (mode == M_RIDEPLAY) dirty = 1;
+            if (mode == M_RIDEPLAY || mode == M_MENU) dirty = 1;
           }
           if (g_auto_cp && (mode == M_MENU || mode == M_RIDEPLAY) && auto_armed) {
             auto_armed = 0;
@@ -1201,8 +1201,8 @@ int main(void) {
         usleep(2000);
         ucmd("{\"cmd\":50,\"ret\":1,\"value\":3}", 0, NULL, 0);
       }
-      show_toast(g_link_mode ? "Android Auto modu aktif"
-                             : "Apple CarPlay modu aktif");
+      show_toast(g_link_mode ? TR("Android Auto modu aktif")
+                             : TR("Apple CarPlay modu aktif"));
       dirty = 1;
     }
     if ((g_toast[0] || g_toast_bri >= 0) && now_ms() > g_toast_until) {

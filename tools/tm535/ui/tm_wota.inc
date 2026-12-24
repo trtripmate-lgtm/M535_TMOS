@@ -10,12 +10,13 @@
 #include <sys/socket.h>
 #include <sys/ioctl.h>
 #include <sys/reboot.h>
+#include <sys/mman.h>
 #include <net/if.h>
 #include <arpa/inet.h>
 #include "../tm_ab.h"
 
-#define M535_VER_STR      "1.2.12"
-#define M535_VER_CODE     100212u
+#define M535_VER_STR      "1.2.13"
+#define M535_VER_CODE     100213u
 #define M535_OTA_JSON_URL "https://raw.githubusercontent.com/trtripmate-lgtm/OTA/main/m535/latest.json"
 #define M535_WIFI_CONF    "/mnt/UDISK/wifi_sta.conf"
 #define M535_OTA_TMP      "/tmp/ota_usr.upgrade"
@@ -49,7 +50,7 @@ static char          g_wota_ssid[64] = "";
 static char          g_wota_psk[64] = "";
 static int           g_wota_show_psk = 0;
 static int           g_wota_kb_mode = 0; /* 0=abc, 1=ABC, 2=123# */
-static char          g_wota_msg[160] = "Wi-Fi aglari taraniyor...";
+static char          g_wota_msg[160] = "Wi-Fi a\xC4\x9Flar\xC4\xB1 taran\xC4\xB1yor...";
 static char          g_wota_ip[32] = "";
 static volatile int  g_wota_dl_pct = 0;
 static uint32_t      g_wota_new_code = 0;
@@ -423,6 +424,12 @@ static int wota_flash_mtd4(const char *img_path)
         return -5;
     }
 
+    /* BASE'ten calisirken program kodu da mtd4'te: silmeden once hepsi RAM'e kilitlenir, olmazsa hic baslanmaz */
+    if (mlockall(MCL_CURRENT) != 0) {
+        close(mfd); fclose(fp);
+        return -9;
+    }
+
     for (off = 0; off < mi.size; off += mi.erasesize) {
         ei.start = off;
         ei.length = mi.erasesize;
@@ -610,13 +617,13 @@ static void *wota_check_thread(void *arg)
     int rc;
     (void)arg;
     g_wota_st = WOTA_ST_CHK;
-    snprintf(g_wota_msg, sizeof g_wota_msg, "Guncelleme kontrol ediliyor...");
+    snprintf(g_wota_msg, sizeof g_wota_msg, "%s", TR("G\xC3\xBCncelleme kontrol ediliyor..."));
     dirty = 1;
 
     rc = wota_https_fetch(M535_OTA_JSON_URL, jbuf, sizeof jbuf, NULL, NULL);
     if (rc != 0) {
         g_wota_st = WOTA_ST_ERR;
-        snprintf(g_wota_msg, sizeof g_wota_msg, "Sunucuya ulasilamadi (kod %d).", rc);
+        snprintf(g_wota_msg, sizeof g_wota_msg, TR("Sunucuya ula\xC5\x9F\xC4\xB1lamad\xC4\xB1 (kod %d)."), rc);
         dirty = 1;
         return NULL;
     }
@@ -624,7 +631,7 @@ static void *wota_check_thread(void *arg)
         !wota_json_str(jbuf, "ver_str", g_wota_new_ver, sizeof g_wota_new_ver) ||
         !wota_json_str(jbuf, "url", g_wota_new_url, sizeof g_wota_new_url)) {
         g_wota_st = WOTA_ST_ERR;
-        snprintf(g_wota_msg, sizeof g_wota_msg, "Guncelleme bilgisi okunamadi.");
+        snprintf(g_wota_msg, sizeof g_wota_msg, "%s", TR("G\xC3\xBCncelleme bilgisi okunamad\xC4\xB1."));
         dirty = 1;
         return NULL;
     }
@@ -644,17 +651,17 @@ static void *wota_check_thread(void *arg)
             g_wota_use_ab = 1;
     }
     if (!wota_json_str(jbuf, "changelog", g_wota_new_log, sizeof g_wota_new_log))
-        snprintf(g_wota_new_log, sizeof g_wota_new_log, "Yeni M535 TMOS guncellemesi hazir.");
+        snprintf(g_wota_new_log, sizeof g_wota_new_log, "%s", TR("Yeni M535 TMOS g\xC3\xBCncellemesi haz\xC4\xB1r."));
 
     if (vc <= M535_VER_CODE) {
         g_wota_st = WOTA_ST_UPTODATE;
-        snprintf(g_wota_msg, sizeof g_wota_msg, "Sisteminiz guncel (v%s).", M535_VER_STR);
+        snprintf(g_wota_msg, sizeof g_wota_msg, TR("Sisteminiz g\xC3\xBCncel (v%s)."), M535_VER_STR);
         dirty = 1;
         return NULL;
     }
     g_wota_st = WOTA_ST_READY;
-    snprintf(g_wota_msg, sizeof g_wota_msg, "Yeni surum hazir: v%s%s",
-             g_wota_new_ver, g_wota_use_ab ? " (Hizli A/B)" : "");
+    snprintf(g_wota_msg, sizeof g_wota_msg, TR("Yeni s\xC3\xBCr\xC3\xBCm haz\xC4\xB1r: v%s%s"),
+             g_wota_new_ver, g_wota_use_ab ? TR(" (H\xC4\xB1zl\xC4\xB1 A/B)") : "");
     dirty = 1;
     return NULL;
 }
@@ -665,7 +672,7 @@ static void *wota_download_thread(void *arg)
     (void)arg;
     g_wota_dl_pct = 0;
     g_wota_st = WOTA_ST_DL;
-    snprintf(g_wota_msg, sizeof g_wota_msg, "v%s indiriliyor%s...",
+    snprintf(g_wota_msg, sizeof g_wota_msg, TR("v%s indiriliyor%s..."),
              g_wota_new_ver, g_wota_use_ab ? " (A/B)" : "");
     dirty = 1;
 
@@ -674,20 +681,20 @@ static void *wota_download_thread(void *arg)
         if (rc != 0) {
             unlink(M535_OTA_APP_TMP);
             g_wota_st = WOTA_ST_ERR;
-            snprintf(g_wota_msg, sizeof g_wota_msg, "Indirme basarisiz (kod %d).", rc);
+            snprintf(g_wota_msg, sizeof g_wota_msg, TR("\xC4\xB0ndirme ba\xC5\x9F" "ar\xC4\xB1s\xC4\xB1z (kod %d)."), rc);
             dirty = 1;
             return NULL;
         }
         g_wota_dl_pct = 0;
         g_wota_st = WOTA_ST_FLASH;
-        snprintf(g_wota_msg, sizeof g_wota_msg, "A/B slota yaziliyor...");
+        snprintf(g_wota_msg, sizeof g_wota_msg, "%s", TR("A/B slotuna yaz\xC4\xB1l\xC4\xB1yor..."));
         dirty = 1;
 
         rc = wota_flash_ab_slot(M535_OTA_APP_TMP, g_wota_new_code, g_wota_app_sha);
         unlink(M535_OTA_APP_TMP);
         if (rc != 0) {
             g_wota_st = WOTA_ST_ERR;
-            snprintf(g_wota_msg, sizeof g_wota_msg, "A/B slot yazma hatasi (kod %d).", rc);
+            snprintf(g_wota_msg, sizeof g_wota_msg, TR("A/B slotuna yazma hatas\xC4\xB1 (kod %d)."), rc);
             dirty = 1;
             return NULL;
         }
@@ -696,21 +703,21 @@ static void *wota_download_thread(void *arg)
         if (rc != 0) {
             unlink(M535_OTA_TMP);
             g_wota_st = WOTA_ST_ERR;
-            snprintf(g_wota_msg, sizeof g_wota_msg, "Indirme basarisiz (kod %d).", rc);
+            snprintf(g_wota_msg, sizeof g_wota_msg, TR("\xC4\xB0ndirme ba\xC5\x9F" "ar\xC4\xB1s\xC4\xB1z (kod %d)."), rc);
             dirty = 1;
             return NULL;
         }
 
         g_wota_dl_pct = 0;
         g_wota_st = WOTA_ST_FLASH;
-        snprintf(g_wota_msg, sizeof g_wota_msg, "Flash yaziliyor (kapatmayin)...");
+        snprintf(g_wota_msg, sizeof g_wota_msg, "%s", TR("Flash yaz\xC4\xB1l\xC4\xB1yor (kapatmay\xC4\xB1n)..."));
         dirty = 1;
 
         rc = wota_flash_mtd4(M535_OTA_TMP);
         unlink(M535_OTA_TMP);
         if (rc != 0) {
             g_wota_st = WOTA_ST_ERR;
-            snprintf(g_wota_msg, sizeof g_wota_msg, "Flash yazma hatasi (kod %d).", rc);
+            snprintf(g_wota_msg, sizeof g_wota_msg, TR("Flash yazma hatas\xC4\xB1 (kod %d)."), rc);
             dirty = 1;
             return NULL;
         }
@@ -730,7 +737,7 @@ static void *wota_scan_thread(void *arg)
     g_wota_net_n = 0;
     g_wota_page = 0;
     g_wota_sta_dirty = 1;
-    snprintf(g_wota_msg, sizeof g_wota_msg, "Wi-Fi aglari taraniyor...");
+    snprintf(g_wota_msg, sizeof g_wota_msg, "%s", TR("Wi-Fi a\xC4\x9Flar\xC4\xB1 taran\xC4\xB1yor..."));
     dirty = 1;
 
     system("killall hostapd udhcpd udhcpc wpa_supplicant >/dev/null 2>&1; "
@@ -812,8 +819,8 @@ static void *wota_scan_thread(void *arg)
     }
 
     g_wota_st = WOTA_ST_LIST;
-    if (g_wota_net_n == 0) snprintf(g_wota_msg, sizeof g_wota_msg, "Wi-Fi agi bulunamadi. Yenile'ye basin.");
-    else snprintf(g_wota_msg, sizeof g_wota_msg, "%d ag bulundu. Baglanmak icin secin.", g_wota_net_n);
+    if (g_wota_net_n == 0) snprintf(g_wota_msg, sizeof g_wota_msg, "%s", TR("Wi-Fi a\xC4\x9F\xC4\xB1 bulunamad\xC4\xB1. Yenile'ye bas\xC4\xB1n."));
+    else snprintf(g_wota_msg, sizeof g_wota_msg, TR("%d a\xC4\x9F bulundu. Ba\xC4\x9Flanmak i\xC3\xA7in se\xC3\xA7in."), g_wota_net_n);
     dirty = 1;
     return NULL;
 }
@@ -825,13 +832,13 @@ static void *wota_connect_thread(void *arg)
     (void)arg;
     g_wota_st = WOTA_ST_CONN;
     g_wota_ip[0] = 0;
-    snprintf(g_wota_msg, sizeof g_wota_msg, "%s agina baglaniliyor...", g_wota_ssid);
+    snprintf(g_wota_msg, sizeof g_wota_msg, TR("%s a\xC4\x9F\xC4\xB1na ba\xC4\x9Flan\xC4\xB1l\xC4\xB1yor..."), g_wota_ssid);
     dirty = 1;
 
     wf = fopen("/tmp/wpa_sta.conf", "w");
     if (!wf) {
         g_wota_st = WOTA_ST_ERR;
-        snprintf(g_wota_msg, sizeof g_wota_msg, "Wi-Fi yapilandirmasi yazilamadi.");
+        snprintf(g_wota_msg, sizeof g_wota_msg, "%s", TR("Wi-Fi yap\xC4\xB1land\xC4\xB1rmas\xC4\xB1 yaz\xC4\xB1lamad\xC4\xB1."));
         dirty = 1;
         return NULL;
     }
@@ -859,7 +866,7 @@ static void *wota_connect_thread(void *arg)
     }
     if (!linked) {
         g_wota_st = WOTA_ST_ERR;
-        snprintf(g_wota_msg, sizeof g_wota_msg, "Baglanti basarisiz (sifre yanlis olabilir).");
+        snprintf(g_wota_msg, sizeof g_wota_msg, "%s", TR("Ba\xC4\x9Flant\xC4\xB1 ba\xC5\x9F" "ar\xC4\xB1s\xC4\xB1z (\xC5\x9Fifre yanl\xC4\xB1\xC5\x9F olabilir)."));
         dirty = 1;
         return NULL;
     }
@@ -878,7 +885,7 @@ static void *wota_connect_thread(void *arg)
     }
     if (!g_wota_ip[0]) {
         g_wota_st = WOTA_ST_ERR;
-        snprintf(g_wota_msg, sizeof g_wota_msg, "IP adresi alinamadi.");
+        snprintf(g_wota_msg, sizeof g_wota_msg, "%s", TR("IP adresi al\xC4\xB1namad\xC4\xB1."));
         dirty = 1;
         return NULL;
     }
@@ -952,7 +959,7 @@ static void draw_wota(void)
     if (g_wota_st == WOTA_ST_KB) {
         int r, col;
         tm_card(24, 76, 806, 84, 18, T.surface, T.line, 3);
-        snprintf(b, sizeof b, "A\xC4\x9F: %s", g_wota_ssid);
+        snprintf(b, sizeof b, TR("A\xC4\x9F: %s"), g_wota_ssid);
         ftext(&F_B18, 42, 86, b, T.mute);
         {
             char disp[72];
@@ -1002,7 +1009,7 @@ static void draw_wota(void)
             tm_card(24, y, 806, 64, 16, T.surface, g_wota_nets[idx].saved ? T.accent : T.line, 3);
             ftext(&F_B24, 44, y + 19, g_wota_nets[idx].ssid, T.fg);
             snprintf(b, sizeof b, "%ddBm%s%s", g_wota_nets[idx].rssi,
-                     g_wota_nets[idx].locked ? "  [Kilit]" : "  [Acik]",
+                     g_wota_nets[idx].locked ? TR("  [Kilit]") : TR("  [A\xC3\xA7\xC4\xB1k]"),
                      g_wota_nets[idx].saved ? "  *" : "");
             ftext(&F_B18, 808 - ftext_w(&F_B18, b), y + 22, b, g_wota_nets[idx].saved ? T.accent_text : T.mute);
         }
@@ -1021,7 +1028,7 @@ static void draw_wota(void)
 
     /* SCAN / CONN / CHK / READY / DL / FLASH / UPTODATE / ERR */
     tm_card(24, 86, 806, 286, 22, T.surface, (g_wota_st == WOTA_ST_ERR) ? T.red : (g_wota_st == WOTA_ST_READY ? T.good : T.line), 3);
-    snprintf(b, sizeof b, "Mevcut S\xC3\xBCr\xC3\xBCm: v%s%s%s", M535_VER_STR, g_wota_ip[0] ? "   |   IP: " : "", g_wota_ip);
+    snprintf(b, sizeof b, TR("Mevcut S\xC3\xBCr\xC3\xBCm: v%s%s%s"), M535_VER_STR, g_wota_ip[0] ? "   |   IP: " : "", g_wota_ip);
     ftext(&F_B18, 48, 110, b, T.mute);
     ftext(&F_B28, 48, 152, g_wota_msg, (g_wota_st == WOTA_ST_ERR) ? T.red : T.fg);
 
@@ -1034,7 +1041,7 @@ static void draw_wota(void)
     } else if (g_wota_st == WOTA_ST_DL || g_wota_st == WOTA_ST_FLASH) {
         int pct = g_wota_dl_pct < 0 ? 0 : (g_wota_dl_pct > 100 ? 100 : g_wota_dl_pct);
         int fw = (758 * pct) / 100;
-        snprintf(b, sizeof b, "%%%d", pct);
+        snprintf(b, sizeof b, TR("%%%d"), pct);
         ftext(&F_S40, 48, 206, b, T.accent_text);
         rrect(48, 272, 758, 22, 11, T.track, T.track, 0, 0);
         if (fw > 0) {

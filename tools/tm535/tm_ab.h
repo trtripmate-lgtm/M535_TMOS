@@ -28,7 +28,7 @@
 #define TM_SLOT_SIZE    0x080000u   /* 512 KB */
 #define TM_SLOT_HDR_SZ  64u
 #define TM_SLOT_MAX_GZ  (TM_SLOT_SIZE - TM_SLOT_HDR_SZ)
-#define TM_BASE_VER     100208u     /* v1.2.8 2-JPG Adaptif Sahne + Hareketli Gunes/Ay Base */
+#define TM_BASE_VER     100213u     /* v1.2.13 Old School gorselleri /usr/share/tmos/stok */
 
 typedef struct {
     uint32_t magic;

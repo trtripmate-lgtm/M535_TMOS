@@ -2,7 +2,7 @@
 
 > **Oturum girişi / Handoff:** Yeni oturumda önce bu dosyanın "Hızlı durum" bölümünü ve tam teknik başvuru / derleme / OTA / tasarım şablonu rehberi olan **`docs/20_HANDOFF_TEKNIK_REHBER.md`** dosyasını oku.
 
-## Hızlı durum (son güncelleme: 15 Aralık 2026)
+## Hızlı durum (son güncelleme: 24 Aralık 2026)
 
 - **Proje klasörü:** `C:\Users\murat\Projects\M535_TMOS` (`M669_new` şablonuna göre yapılandırıldı).
 - **Stok kaynak:** `G:\Drive'ım\işler güçler\RKNPRO\Ürünler-Marka\TripMate\SW\K-Play\Ride Play Basic V3 M535\RidePlayBasicV3.zip` → `Firmwares/stock/full_img.upgrade` olarak çıkarıldı.
@@ -30,6 +30,27 @@
   - **Tamamlanan son büyük adımlar (`v1.2.8 → v1.2.12`):** 5 adaptif sahne **28 → 17 dosyaya / `408,3 KB` ham** indirildi; `SC_SKY[4][427]` dağ/deniz sınırı + `sc_tint_sky()` gün batımı + 15 dk adımlı hareketli güneş/ay; **`bri_now()`/`bri_send()`/`bri_set()`** ışık mantığı (`H_BRI` modu bozmadan `+10`); **5 sekmeli baloncuk çerçeveli yeni Ayarlar (`tm_settings.inc`)**; **UTC saat dilimi (30 dk adım) + 10 dk yuvarlanan gün doğumu/batımı**; **9 dil tam çeviri (`TM_LANG_N = 995`)**; **Wi-Fi OTA `changelog` satır kaydırma (`wota_draw_wrap()`)**.
   - **Tanıtım / Pazarlama Briefi (Claude için):** **`docs/30_URUN_TANITIM_VE_OZELLIKLER_OZETI.md`** — tüm doğrulanmış özellikler, 11 tema listesi, 5 ayar sekmesi, "söylenmeyecekler" listesi ve hazır medya yolları.
   - **Sıradaki teknik küçük işler:** ölü `draw_settings()` uyarısının temizlenmesi, BLE TPMS köprüsü (`mpp_msg_get_tire_pressure_data`), cihaz testinde `draw=` sürelerinin ölçülmesi.
+- **`v1.2.13` TEST İMAJI DERLENDİ (24 Aralık 2026) — cihazda denenmedi, OTA'da YAYINLANMADI** (Old School, dil düzeltmeleri, yenilenen 5 tema, İstanbul/Metropol/Kapadokya, Ride Play adı, sabit motor, düğmede kalan mola, 3 güncelleme güvenliği düzeltmesi; `ver_code 100213`):
+  - `Firmwares/M535v1.2.13_usr.upgrade` `6.414.397 B`, SHA256 `471805A8…3E21F3`; `M535v1.2.13_app.gz` `386.267 B`, SHA256 `2BF5E90D…1BD705` (aynı gün 3. derleme, öncekinin üstüne yazıldı; `/usr` boş 532 KB, OTA slotu boş 138 KB; imaj içeriği doğrulandı).
+  - Boş alan: `/` (mtd3) ~260 KB, `/usr` Base ~532 KB, OTA slotu ~138 KB. **Kural:** tema görseli uygulamaya gömülmez, `/usr/share/tmos`'a konur.
+  - `TM_BASE_VER = 100213`. **Yayınlarken `latest.json` içinde `min_base_ver: 100213` olmalı**; yoksa eski Base'li cihaz hızlı OTA alır ve Old School görselleri eksik kalır (yedek ana ekran çizilir).
+  - Kurulum eski A/B slotlarını siler: SD yolu (`wota_flash_mtd4`) zaten siliyordu, `scratchpad/mtd_flash` artık tüm bölümü siliyor. OTA deposunda ve `TMOS_Support_App`'te yayında olan `mtd_flash` hâlâ ESKİ; yayında birlikte yenilenmeli.
+  - **3. derlemede:** `wota_flash_mtd4` silmeden önce `mlockall` yapar (BASE'ten çalışırken kendi kodunu silme riski), `tm_launcher` Base'den eski slotu yok sayar, `flash_latest.ps1` önce tüm dosyaları kopyalayıp tek komutla yazar.
+- **`v1.2.13` 3. derlemede — tema yenileme (24.12.2026):** kodla çizilen 5 tema (Ufuk, Teknik Çizim, Hibrit, Karbon, Blok) `tools/tm535/ui/tm_premium.inc` içinde baştan yazıldı; eski çizimler `tm_ui.inc`ten silindi. Ağır zemin bir kez çizilip `sc_base`te saklanır (anahtar 100+tema, gece, renk). Karbon örgü `pm_carbon(x,y,w,h,r,...)` her alana basılır, JPG yok. PC çizicisinde 10 dil, 12 renk, dokunma ve tema geçişleri denendi; cihazda denenmedi (`FRAME ... draw=` ilk çizim süresine bakılacak).
+- **Marka:** ayarlardaki "CarPlay" adı 10 dilde "Ride Play" oldu (`scratchpad/lang_rideplay.py`). Telefon seçim ekranı ve Old School panellerinde "CarPlay / Android Auto" adı ve Apple simgesi duruyor: karar bekliyor.
+- **`v1.2.13` 3. derlemede:** manzara temalarındaki (Kanyon, Sahil, Orman, Otoyol) kırmızı motor artık yolda sabit; molaya göre ilerlemesi ve 101 konumluk tablolar kaldırıldı (kullanıcı isteği). Kalan süre artık Mola düğmesinde yazar (`mola_lbl()`; Uydu ve Old School'da kısa "84 dk").
+- **`v1.2.13` 3. derlemede — 3 yeni tema (toplam 14):** 11 İstanbul (solda Ayasofya, Galata, ortada Kız Kulesi, yay halatlı köprü; oranlar gerçek fotoğraflara bakılarak), 12 Metropol, 13 Kapadokya; `tools/tm535/ui/tm_sehir.inc`, görsel dosyası yok, gece/gündüz. Ayarlar > Görünüm tema ızgarası 5 sütun oldu (çizim ve dokunma `tm_settings.inc`). PC çizicisinde 10 dil, dokunma, 14 düğme ve geçişler denendi; cihazda denenmedi.
+- **Old School teması = stok V3 ana ekranı (24 Aralık 2026) — `v1.2.13` test imajında**
+  - Kaynak: stok `extracted/rootfs2/bin/res.disk` (`home_view.bin` → `image_1563`). Zemin, paneller ve düğmeler tek JPEG; gece = stok görsel, **gündüz stokta yok, bizim uyarlamamız**.
+  - Üretici: `scratchpad/gen_oldschool.py --yaz` → `yeni_ekranlar/cihaz_katmanlari/6_stok/` → `/usr/share/tmos/stok/` (JPEG 4:2:0 `q=60`, gece+gündüz ~49 KB).
+  - Stoktan farklar: MOLA ve ODAK düğmeleri, sol üstte bağlantı simgeleri, sağ üstte Trip Mate logosu eklendi; üst çizginin uçları bu yüzden kısaldı.
+  - Dokunma (`g_dash == 5`): sol panel CarPlay, sağ panel Android Auto (bağlı mod kendisiyse açar, değilse Ride Play sayfası), orta düğme Ride Play sayfası.
+  - PC kaydedicisinde 10 dil, gece/gündüz ve tüm dokunmalar denendi; cihazda denenmedi.
+
+- **Dil düzeltmesi (24 Aralık 2026) — `v1.2.13` test imajında:** `tm_wota.inc` mesajları Türkçe harflerle düzeltildi ve `TR()` ile sarıldı; gün/ay adları, ana ekran, Ride Play ve mola yazıları 9 dile eklendi, hatalı çeviriler düzeltildi (`TM_LANG_N = 1071`). Uydu temasında uzun gün adı küçük yazı tipine iner; Teknik Çizim temasından Ayarlar yazısına binen "ÖLÇEK 1:1" süsü kaldırıldı. Çeviri kaynağı/birleştirici: `scratchpad/lang_fix_1213.py`. PC'de 10 dilde görüntü kontrolü yapıldı, cihazda denenmedi.
+- **Video içerikleri (23 Aralık 2026, final üretildi, hepsi sessiz):** 6 Reels `Media/reels_1080p/` (`R0` açılış hızı, `R1`, `R2` 4 adaptif tema, `R4`, `R5`, `R6`; 1080×1920, kapanış "STOKTA · 4,6 saniyede açılır") ve 7 kılavuz `Media/kilavuz_4K/` (`K01`–`K07`, 3840×2160, TR altyazı gömülü, TR/EN `.srt` yanında). 360p taslaklar `Media/taslak_360p/`, `R3` Uydu `yedek/` içinde. Plan ve gönderi metinleri: `Media/M535_ICERIK_PLANI.md`.
+  - Üretim: `scratchpad/video/` — gerçek arayüz kodu PC'de `rec` (qemu-arm) ile çalışır; cihaz imajı değildir. `build_rec.sh` (WSL `Tmapp_test`) → `sys.sh`, `run_all.sh` (kılavuzlar), `run_reels.sh`; final: `run_final.sh` (1080p Reels), `run_man4k.sh` (4K kılavuz) (WSL `Ubuntu`). Çözünürlük `K` ortam değişkeni: `1`=360p, `3`=1080p, `6`=4K.
+  - CarPlay ekranı, Wi-Fi ağları ve `v1.2.13` sürümü temsilidir. Sırada: müzik (reklam lisansı kontrol edilecek), YouTube metinleri, 4,6 sn açılışın v1.2.12 ile ölçülmesi.
 - **Sıradaki adım:** Bkz. "Devir notu (15 Aralık 2026)" aşağıda. Derleme yalnızca "derle" denince.
 
 ### Devir notu (15 Aralık 2026) — yerel çalışmaya geçiş

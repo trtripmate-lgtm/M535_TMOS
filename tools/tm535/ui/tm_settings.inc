@@ -29,7 +29,7 @@ static const int ST5_TAB_Y[5]  = { 76, 154, 232, 310, 388 };
 
 /* Preview onbellek anahtari (Gereksiz yeniden cizimi onler) */
 static int g_prev_valid = 0;
-static int g_prev_key[8] = { -1, -1, -1, -1, -1, -1, -1, -1 };
+static int g_prev_key[11];
 
 /* Mini CarPlay centik surukleme durumu */
 static int g_cp_drag = 0;
@@ -198,7 +198,6 @@ static void st5_draw_gorunum(void)
 {
     int i, x, y;
     int px0 = 212, py0 = 28, pw = 356, ph = 200;
-    int dash_tot = dash_avail_cnt();
 
     /* Onizleme g_prev_buf'tan kopyalanir (yalniz degisince uretilir) */
     rrect(px0 - 2, py0 - 2, pw + 4, ph + 4, 12, st5_rail_bg(), st5_rail_bg(), 0, 0);
@@ -224,11 +223,12 @@ static void st5_draw_gorunum(void)
     ftext_fit(&F_B18, 212, 236, 480, TR(DASH_DESC[g_dash]), T.mute, 0);
     ftext(&F_B18, 822 - ftext_w(&F_B18, TR(THEME_NAMES[g_theme_color])), 236, TR(THEME_NAMES[g_theme_color]), T.accent_text);
 
-    /* Tema dugmeleri (4x3) */
-    for (i = 0; i < dash_tot; i++) {
-        int bx = 212 + (i % 4) * 155;
-        int by = 266 + (i / 4) * 62;
-        st5_btn(bx, by, 146, 54, TR(DASH_NAMES[i]), i == g_dash, &F_B22);
+    /* Tema dugmeleri (5x3) */
+    for (i = 0; i < M535_DASH_CNT; i++) {
+        if (!dash_ok(i)) continue;
+        int bx = 212 + (i % 5) * 124;
+        int by = 266 + (i / 5) * 62;
+        st5_btn(bx, by, 115, 54, TR(DASH_NAMES[i]), i == g_dash, &F_B18);
     }
 }
 
@@ -336,7 +336,7 @@ static void st5_draw_isik(void)
         uint32_t fc = active ? T.accent : mix(st5_rail_bg(), T.accent, 115);
         int seg;
         ftext(&F_B22, 212, row_y + 4, is_n ? TR("Gece \xC4\xB1\xC5\x9F\xC4\xB1\xC4\x9F\xC4\xB1") : TR("G\xC3\xBCnd\xC3\xBCz \xC4\xB1\xC5\x9F\xC4\xB1\xC4\x9F\xC4\xB1"), T.fg);
-        snprintf(b, sizeof b, "%%%d%s", val, active ? TR(" \xC2\xB7 aktif") : "");
+        snprintf(b, sizeof b, TR("%%%d%s"), val, active ? TR(" \xC2\xB7 aktif") : "");
         ftext(&F_B18, 212, row_y + 32, b, active ? T.accent_text : T.mute);
         st5_btn(370, row_y, 56, 56, "-", 0, &F_B28);
         for (seg = 0; seg < 10; seg++) {
@@ -357,7 +357,7 @@ static void st5_draw_surus(void)
     char b[64];
 
     if (toplam > 0) {
-        snprintf(b, sizeof b, "%d dk %s", g_break_rem_min, TR("sonra mola"));
+        snprintf(b, sizeof b, TR("%d dk %s"), g_break_rem_min, TR("sonra mola"));
         ftext(&F_B28, 212, 26, b, T.fg);
         snprintf(b, sizeof b, TR("Her %d dk bir hat\xC4\xB1rlat\xC4\xB1r"), toplam);
         ftext(&F_B18, 212, 60, b, T.mute);
@@ -394,7 +394,7 @@ static void st5_draw_surus(void)
     /* 6 Mola suresi */
     for (i = 0; i < 6; i++) {
         if (BREAK_MINS[i] == 0) snprintf(b, sizeof b, "%s", TR("Kapal\xC4\xB1"));
-        else snprintf(b, sizeof b, "%d dk", BREAK_MINS[i]);
+        else snprintf(b, sizeof b, TR("%d dk"), BREAK_MINS[i]);
         st5_btn(212 + i * 103, 176, 95, 58, b, g_break_idx == i, &F_B22);
     }
 
@@ -446,8 +446,8 @@ static void st5_draw_cp_preview(void)
         if (ncx - nw / 2 < mx + 64) ncx = mx + 64 + nw / 2;
         if (ncx + nw / 2 > mx + mw - 6) ncx = mx + mw - 6 - nw / 2;
         rrect(ncx - nw / 2, my + 2, nw, 46, 12, 0xFF0A0E14u, 0xFF0A0E14u, 0, 0);
-        if (g_tpms_enabled && g_cockpit_tpms) snprintf(nb, sizeof nb, "%d dk · -- bar", g_break_rem_min);
-        else snprintf(nb, sizeof nb, "%d dk", g_break_rem_min);
+        if (g_tpms_enabled && g_cockpit_tpms) snprintf(nb, sizeof nb, TR("%d dk · -- bar"), g_break_rem_min);
+        else snprintf(nb, sizeof nb, TR("%d dk"), g_break_rem_min);
         ftext_c(&F_B22, ncx, my + 14, nb, 0xFFFFFFFFu);
         if (abs(g_notch_cx - CW / 2) > 12) st5_btn(mx + 74, my + mh - 62, 108, 48, TR("Ortala"), 0, &F_B18);
     }
@@ -563,9 +563,9 @@ static void st5_draw_sistem(void)
             int pct = (i == 0) ? g_sm_cpu : ((i == 1) ? tpct : g_sm_ram_pct);
             uint32_t bc = (pct > 80) ? T.red : T.accent;
             const char *lbl = (i == 0) ? "CPU" : ((i == 1) ? TR("S\xC4\xB1" "cakl\xC4\xB1k") : "RAM");
-            if (i == 0) snprintf(b, sizeof b, "%%%d", g_sm_cpu);
+            if (i == 0) snprintf(b, sizeof b, TR("%%%d"), g_sm_cpu);
             else if (i == 1) snprintf(b, sizeof b, g_sm_temp >= 0 ? "%d \xC2\xB0" "C" : "--", g_sm_temp);
-            else snprintf(b, sizeof b, "%%%d (%dM/%dM)", g_sm_ram_pct, g_sm_ram_u, g_sm_ram_t);
+            else snprintf(b, sizeof b, TR("%%%d (%dM/%dM)"), g_sm_ram_pct, g_sm_ram_u, g_sm_ram_t);
             ftext(&F_B22, 212, ry + 12, lbl, T.fg);
             rrect(368, ry + 18, 290, 14, 7, st5_rail_bg(), st5_rail_bg(), 0, 0);
             if (pct > 0) rrect(368, ry + 18, 290 * pct / 100, 14, 7, bc, bc, 0, 0);
@@ -575,7 +575,7 @@ static void st5_draw_sistem(void)
         read_bt_device_info(bt_n, sizeof bt_n, dev_i, sizeof dev_i);
         snprintf(b, sizeof b, "M535 V3 · TMOS v%s · Slot: %s", M535_VER_STR, (sl && sl[0]) ? sl : "DIRECT");
         ftext(&F_B18, 212, 304, b, T.fg);
-        snprintf(b, sizeof b, "SoC: Allwinner V851S · \xC3\x87" "al\xC4\xB1\xC5\x9Fma: %02d:%02d:%02d", uh, um, us);
+        snprintf(b, sizeof b, "SoC: Allwinner V851S · %s: %02d:%02d:%02d", TR("\xC3\x87" "al\xC4\xB1\xC5\x9Fma"), uh, um, us);
         ftext(&F_B18, 212, 336, b, T.mute);
         snprintf(b, sizeof b, "BT: %s", bt_n);
         ftext(&F_B18, 212, 368, b, T.mute);
@@ -606,7 +606,7 @@ static void st5_draw_sistem(void)
 static void draw_settings_v2(void)
 {
     static const char * const TABS[5] = {
-        "G\xC3\xB6r\xC3\xBCn\xC3\xBCm", "I\xC5\x9F\xC4\xB1k", "S\xC3\xBCr\xC3\xBC\xC5\x9F", "CarPlay", "Sistem"
+        "G\xC3\xB6r\xC3\xBCn\xC3\xBCm", "I\xC5\x9F\xC4\xB1k", "S\xC3\xBCr\xC3\xBC\xC5\x9F", "Ride Play", "Sistem"
     };
     const ui_icon_t *ICS[5] = { &IC_tema_36, &IC_gunduz_36, &IC_mola_30, &IC_ekran_36, &IC_ayar_36 };
     int i;
@@ -619,10 +619,11 @@ static void draw_settings_v2(void)
         time_t tt = time(NULL);
         struct tm *lt = localtime(&tt);
         int cm = lt ? (lt->tm_hour * 60 + lt->tm_min) : 0;
-        int key[8];
+        int key[11];
         night_bounds(&ns, &ne);
         key[0] = g_dash; key[1] = g_theme_color; key[2] = g_lang; key[3] = g_theme_mode;
         key[4] = night_now(); key[5] = ns * 1440 + ne; key[6] = cm; key[7] = g_break_rem_min;
+        key[8] = bri_now(); key[9] = g_tpms_enabled; key[10] = g_link_connected;
         if (!g_prev_valid || memcmp(key, g_prev_key, sizeof key) != 0) {
             render_dash_preview(g_dash);
             memcpy(g_prev_key, key, sizeof key);
@@ -721,10 +722,10 @@ static void handle_settings_touch(int st, int x, int y)
             }
         }
         /* Temalar */
-        int dash_tot = dash_avail_cnt();
-        for (i = 0; i < dash_tot; i++) {
-            int bx = 212 + (i % 4) * 155, by = 266 + (i / 4) * 62;
-            if (inrect(x, y, bx, by, 146, 54)) {
+        for (i = 0; i < M535_DASH_CNT; i++) {
+            if (!dash_ok(i)) continue;
+            int bx = 212 + (i % 5) * 124, by = 266 + (i / 5) * 62;
+            if (inrect(x, y, bx, by, 115, 54)) {
                 g_dash = i; cfg_save(); g_prev_valid = 0; dirty = 1; return;
             }
         }

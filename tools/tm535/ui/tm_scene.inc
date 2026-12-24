@@ -5,7 +5,7 @@
  *   1) sc_base (854x480 ARGB) : <isik>_taban.jpg + alt karartma + tabela direkleri
  *   2) sc_shd  (854x270 A8)   : bulanik rakam golgesi * (1 - sc_on)
  *   3) sc_dig  (854x270 A8)   : F_S274 saat rakamlari + iki nokta * (1 - sc_on)
- *   4) motor.png (32x32 RGBA) : molaya kalan sureye gore 101 konum (anchor 16,26)
+ *   4) motor.png (32x32 RGBA) : yolda sabit (anchor 16,26)
  *   5) Ust bar (tarih + mevcut baglanti isaretleri + Trip Mate logo)
  *   6) Ride Play tabelasi + 4 alt dugme (mevcut HR[] alanlari) + draw_toast()
  *
@@ -41,78 +41,22 @@ static const sc_pal_t KANYON_PAL[4] = {
     { 0xFFFFECD6u, 0xFF040712u }  /* gece */
 };
 
-static const sc_pt_t KANYON_MOTOR[101] = {
-    {546,388},{544,387},{542,386},{539,385},{537,383},{534,382},{531,381},{528,379},{525,378},{522,377},
-    {519,375},{516,374},{513,372},{510,371},{506,370},{503,368},{500,367},{497,365},{494,364},{490,362},
-    {487,361},{484,360},{481,358},{478,357},{475,356},{472,354},{469,353},{466,352},{464,350},{461,349},
-    {459,348},{457,346},{455,345},{453,344},{452,343},{450,341},{449,340},{448,339},{446,338},{446,337},
-    {445,336},{444,335},{444,333},{443,332},{443,331},{443,330},{443,329},{443,328},{443,327},{444,326},
-    {444,325},{445,324},{445,323},{446,322},{447,321},{448,321},{449,320},{450,319},{451,318},{452,317},
-    {454,316},{455,315},{456,315},{458,314},{459,313},{460,312},{462,312},{463,311},{465,310},{466,309},
-    {467,309},{469,308},{470,307},{471,307},{472,306},{474,305},{475,305},{476,304},{477,303},{478,303},
-    {479,302},{479,302},{480,301},{481,301},{481,300},{482,300},{482,299},{482,299},{482,298},{482,298},
-    {482,297},{482,297},{482,296},{481,296},{481,295},{480,295},{480,294},{479,294},{478,294},{477,293},
-    {476,293}
-};
-
-static const sc_pt_t SAHIL_MOTOR[101] = {
-    {458,387},{456,386},{452,384},{449,381},{445,379},{440,376},{435,374},{430,371},{425,368},{419,366},
-    {414,364},{408,361},{403,359},{398,357},{393,354},{388,352},{384,350},{379,348},{376,347},{372,345},
-    {369,343},{366,341},{363,340},{361,338},{359,337},{358,336},{357,334},{356,333},{355,332},{355,331},
-    {355,330},{355,329},{355,328},{356,327},{357,327},{358,326},{359,325},{361,324},{363,324},{365,323},
-    {367,323},{369,322},{371,322},{373,321},{376,321},{378,321},{381,320},{384,320},{386,320},{389,320},
-    {392,319},{395,319},{398,319},{401,319},{404,319},{407,319},{410,319},{413,318},{416,318},{420,318},
-    {423,318},{426,318},{430,318},{433,318},{437,318},{440,318},{444,318},{448,318},{452,318},{456,317},
-    {460,317},{464,317},{468,317},{472,317},{476,317},{480,317},{484,317},{488,316},{492,316},{497,316},
-    {501,316},{504,316},{508,315},{512,315},{516,315},{519,314},{522,314},{525,314},{528,313},{531,313},
-    {533,313},{535,312},{537,312},{538,311},{539,311},{540,310},{541,310},{541,309},{541,309},{541,308},
-    {541,308}
-};
-
-static const sc_pt_t ORMAN_MOTOR[101] = {
-    {251,387},{251,386},{250,385},{250,384},{249,382},{249,381},{249,380},{249,378},{249,377},{249,375},
-    {250,373},{250,372},{251,370},{252,369},{254,367},{255,365},{257,364},{259,362},{261,361},{264,359},
-    {266,357},{269,356},{272,354},{276,353},{279,351},{283,349},{287,348},{291,346},{295,345},{299,343},
-    {304,342},{308,340},{313,339},{318,337},{323,336},{328,335},{333,333},{339,332},{344,330},{349,329},
-    {355,328},{360,326},{365,325},{370,324},{376,322},{381,321},{386,320},{391,319},{396,317},{401,316},
-    {406,315},{410,314},{415,313},{419,311},{423,310},{427,309},{431,308},{434,307},{437,306},{440,305},
-    {443,304},{446,303},{448,302},{450,301},{452,300},{454,299},{455,298},{456,297},{457,296},{457,296},
-    {458,295},{458,294},{458,293},{457,292},{456,291},{455,291},{454,290},{453,289},{451,289},{450,288},
-    {448,287},{445,286},{443,286},{441,285},{438,285},{435,284},{433,283},{430,283},{427,282},{424,282},
-    {421,281},{417,281},{414,280},{411,280},{408,279},{405,279},{402,279},{399,278},{396,278},{394,277},
-    {391,277}
-};
-
-static const sc_pt_t OTOYOL_MOTOR[101] = {
-    {441,387},{440,386},{438,385},{435,383},{433,381},{430,379},{428,377},{425,376},{423,374},{421,372},
-    {419,370},{417,368},{415,366},{413,364},{411,362},{410,361},{408,359},{406,357},{405,355},{403,354},
-    {402,352},{400,350},{399,349},{397,347},{396,346},{395,344},{393,343},{392,341},{391,340},{390,338},
-    {389,337},{388,335},{387,334},{386,333},{385,331},{384,330},{384,329},{383,327},{382,326},{382,325},
-    {381,324},{380,323},{380,321},{379,320},{379,319},{378,318},{378,317},{378,316},{377,315},{377,314},
-    {377,313},{377,312},{376,311},{376,310},{376,309},{376,308},{376,307},{376,306},{376,305},{376,305},
-    {376,304},{376,303},{377,302},{377,301},{377,300},{377,300},{377,299},{378,298},{378,297},{378,297},
-    {379,296},{379,295},{379,295},{380,294},{380,293},{381,293},{381,292},{382,291},{382,291},{383,290},
-    {384,290},{384,289},{385,289},{386,288},{386,288},{387,287},{388,287},{388,286},{389,286},{390,285},
-    {391,285},{392,284},{392,284},{393,283},{394,283},{395,283},{396,282},{397,282},{398,282},{399,282},
-    {399,282}
-};
-
 typedef struct {
     const char *sub;          /* /usr/share/tmos/<sub>/ */
     int on_per_light;         /* 1: <isik>_on.png, 0: maske_on.png */
     int has_su;
     uint32_t post, edge, fill, fill_prs, fg;
-    const sc_pt_t *motor;
+    sc_pt_t motor;   /* sabit konum */
 } sc_def_t;
 
 #define SC_DEF_BASE 6
 #define SC_DEF_CNT  5
 static const sc_def_t SC_DEFS[SC_DEF_CNT] = {
-    { "kanyon", 0, 0, 0xFF8B8F90u, 0xFFFFFFFFu, 0xFF6B3A1Eu, 0xFF4E2A15u, 0xFFFFFFFFu, KANYON_MOTOR }, /* 6 */
-    { "sahil",  0, 1, 0xFF7D868Cu, 0xFFFFFFFFu, 0xFF0F55B0u, 0xFF0A3D82u, 0xFFFFFFFFu, SAHIL_MOTOR  }, /* 7 */
-    { "orman",  0, 0, 0xFF5D4A38u, 0xFF14181Au, 0xFFFFFFFFu, 0xFFD5DAD8u, 0xFF14181Au, ORMAN_MOTOR  }, /* 8 */
-    { "otoyol", 0, 0, 0xFF8B9296u, 0xFFFFFFFFu, 0xFF0A7A3Du, 0xFF07592Cu, 0xFFFFFFFFu, OTOYOL_MOTOR }, /* 9 */
-    { "uydu",   0, 0, 0,           0,           0,           0,           0,           NULL         }, /* 10 */
+    { "kanyon", 0, 0, 0xFF8B8F90u, 0xFFFFFFFFu, 0xFF6B3A1Eu, 0xFF4E2A15u, 0xFFFFFFFFu, {546,388} }, /* 6 */
+    { "sahil",  0, 1, 0xFF7D868Cu, 0xFFFFFFFFu, 0xFF0F55B0u, 0xFF0A3D82u, 0xFFFFFFFFu, {458,387} }, /* 7 */
+    { "orman",  0, 0, 0xFF5D4A38u, 0xFF14181Au, 0xFFFFFFFFu, 0xFFD5DAD8u, 0xFF14181Au, {251,387} }, /* 8 */
+    { "otoyol", 0, 0, 0xFF8B9296u, 0xFFFFFFFFu, 0xFF0A7A3Du, 0xFF07592Cu, 0xFFFFFFFFu, {441,387} }, /* 9 */
+    { "uydu",   0, 0, 0,           0,           0,           0,           0,           {0,0} }, /* 10 */
 };
 
 static const char * const SC_LIGHT_NAME[4] = { "sabah", "gunduz", "gunbatimi", "gece" };
@@ -722,20 +666,11 @@ static int draw_menu_scene(int sahne)
         }
     }
 
-    /* 4) Motor = molaya kalan sure */
-    {
-        int toplam = BREAK_MINS[g_break_idx];
-        int idx = 0;
-        if (toplam > 0) {
-            idx = (toplam - g_break_rem_min) * 100 / toplam;
-            if (idx < 0) idx = 0;
-            if (idx > 100) idx = 100;
-        }
-        sc_draw_motor(def->motor[idx].x, def->motor[idx].y);
-    }
+    /* 4) Motor: yolda sabit */
+    sc_draw_motor(def->motor.x, def->motor.y);
 
     /* 5) Sol ust tarih + mevcut baglanti uyarilari + sag ust logo */
-    if (lt) snprintf(sdate, sizeof sdate, "%s, %d %s", DAYS_TR[lt->tm_wday % 7], lt->tm_mday, MONS_TR[lt->tm_mon % 12]);
+    if (lt) snprintf(sdate, sizeof sdate, TR("%s, %d %s"), TR(DAYS_TR[lt->tm_wday % 7]), lt->tm_mday, TR(MONS_TR[lt->tm_mon % 12]));
     else snprintf(sdate, sizeof sdate, "Trip Mate");
     ftext(&F_B22, 27, 25, sdate, 0xFF060C0Eu);
     ftext(&F_B22, 26, 24, sdate, 0xFFFFFFFFu);
@@ -773,7 +708,8 @@ static int draw_menu_scene(int sahne)
         const ui_icon_t *IC[4] = { &IC_gunduz_36, &IC_mola_30, &IC_odak_36, &IC_ayar_36 };
         for (i = 0; i < 4; i++) {
             int bx = BX[i], by = 402, bw = 200, bh = 74;
-            const char *lbl = TR(LB[i]);
+            const char *lbl = i == 1 ? mola_lbl(0) : TR(LB[i]);
+            uint32_t lc = i == 1 && g_break_due ? 0xFFFF7A6Au : 0xFFFFFFFFu;
             const ui_font_t *fn = &F_B18;
             int iw = IC[i]->w, tw, total_w, sx;
             if (press == ID[i]) {
@@ -788,7 +724,7 @@ static int draw_menu_scene(int sahne)
             total_w = iw + 10 + tw;
             sx = bx + (bw - total_w) / 2;
             icon(IC[i], sx, by + (bh - IC[i]->h) / 2, 0xFFFFFFFFu);
-            ftext(fn, sx + iw + 10, by + (bh - fn->size) / 2 - 2, lbl, 0xFFFFFFFFu);
+            ftext(fn, sx + iw + 10, by + (bh - fn->size) / 2 - 2, lbl, lc);
             HR[ID[i]][0] = bx; HR[ID[i]][1] = by; HR[ID[i]][2] = bw; HR[ID[i]][3] = bh;
         }
         HR[H_ACT][0] = HR[H_ACT][2] = 0;
@@ -1004,16 +940,20 @@ static int draw_menu_uydu(void)
 
     /* Sol ust: gun + tarih + 3 baglanti isareti (x <= 285) */
     if (lt) {
-        snprintf(sday, sizeof sday, "%s", DAYS_TR[lt->tm_wday % 7]);
-        snprintf(sdate, sizeof sdate, "%d %s", lt->tm_mday, MONS_TR[lt->tm_mon % 12]);
+        snprintf(sday, sizeof sday, "%s", TR(DAYS_TR[lt->tm_wday % 7]));
+        snprintf(sdate, sizeof sdate, TR("%d %s"), lt->tm_mday, TR(MONS_TR[lt->tm_mon % 12]));
     } else {
         snprintf(sday, sizeof sday, "Trip Mate");
         sdate[0] = 0;
     }
-    ftext(&F_B28, 26, 42 - F_B28.ascent, sday, pal->ink);
+    /* uzun gun adinda (Понедельник, Segunda-feira) simgelere yer kalsin */
+    const ui_font_t *fd = &F_B28;
+    if (ftext_w(fd, sday) > 151) fd = &F_B24;
+    if (ftext_w(fd, sday) > 151) fd = &F_B22;
+    ftext(fd, 26, 42 - fd->ascent, sday, pal->ink);
     if (sdate[0]) ftext(&F_B22, 26, 70 - F_B22.ascent, sdate, pal->ink);
     {
-        int ix = 26 + ftext_w(&F_B28, sday) + 12;
+        int ix = 26 + ftext_w(fd, sday) + 12;
         if (ix + 96 <= 285) {
             icon(&IC_sdyok_28, ix, 18, T.accent);
             icon(&IC_wifi_28, ix + 34, 18, engine_ok ? T.good : T.mute);
@@ -1042,7 +982,7 @@ static int draw_menu_uydu(void)
                         px_blend(rx, ry, pal->ink, 36);
             }
             icon(IC[i], bx + (bw - IC[i]->w) / 2, 426 - IC[i]->h / 2, pal->ink);
-            ftext_c(&F_B14, bx + bw / 2, 465 - F_B14.ascent, TR(LB[i]), pal->ink);
+            ftext_c(&F_B14, bx + bw / 2, 465 - F_B14.ascent, i == 1 ? mola_lbl(1) : TR(LB[i]), pal->ink);
             HR[ID[i]][0] = bx; HR[ID[i]][1] = by; HR[ID[i]][2] = bw; HR[ID[i]][3] = bh;
         }
         HR[H_ACT][0] = HR[H_ACT][2] = 0;

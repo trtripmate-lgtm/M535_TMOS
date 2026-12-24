@@ -113,6 +113,7 @@ scene_map = [
     ("1_cam_ormani", "orman",  ("gunduz_taban.jpg", "gece_taban.jpg", "maske_on.png")),
     ("2_otoyol",     "otoyol", ("gunduz_taban.jpg", "gece_taban.jpg", "maske_on.png")),
     ("5_uydu",       "uydu",   ("gunduz_taban.jpg", "gece_taban.jpg", "maske_on.png")),
+    ("6_stok",       "stok",   ("gunduz_taban.jpg", "gece_taban.jpg")),   # Old School
 ]
 for src_name, dst_name, files in scene_map:
     sdir = os.path.join(sc_src, src_name)
